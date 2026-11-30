@@ -97,7 +97,7 @@ Chuẩn phong cách bia đá và biển gỗ nổi tiếng của Plants vs. Zomb
   - **ID 11:** Marigold (50 Sun): Cây hoa cúc tự động nhả xu bạc/vàng sau mỗi 24 giây.
 - **Thây ma (Zombies):**
   - **ID 1:** Red Zombie (5 HP): Quái thường đi theo đường, cắn cây ngáng đường.
-  - **ID 2:** Shooter Zombie (3 HP): Mini-Boss ném xương từ xa, tỉ lệ rớt xu vàng/kim cương cao hơn.
+  - **ID 2:** Shooter Zombie (3 HP): Mini-Boss ném đá từ xa, tỉ lệ rớt xu vàng/kim cương cao hơn.
 
 ### Âm thanh chiến đấu (Combat SFX)
 - `AudioManager` hỗ trợ nạp và cache file `.wav`/`.au` vào RAM (chuyển từ bộ `.ogg` gốc) để phát tức thì không trễ:
