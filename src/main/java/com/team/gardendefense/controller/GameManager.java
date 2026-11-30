@@ -973,28 +973,87 @@ public class GameManager {
     private void drawInstructions(Graphics2D g) {
         int sw = getScreenWidth();
         int sh = getScreenHeight();
-        g.setColor(new Color(30, 30, 40)); g.fillRect(0, 0, sw, sh);
-        g.setColor(Color.WHITE); g.setFont(new Font("Arial", Font.BOLD, 40)); g.drawString("HƯỚNG DẪN CHƠI", (sw - 360) / 2, 60);
-        g.setFont(new Font("Arial", Font.PLAIN, 18)); int y = 100;
-        
-        g.drawString("Quy tắc: Tiêu diệt hết Quái -> Thắng. Để 1 con Zombie lọt qua cửa -> THUA NGAY LẬP TỨC!", 50, y);
-        
-        y += 40; g.setColor(Color.YELLOW); g.drawString("CÁCH TRỒNG & THỰC VẬT:", 50, y);
-        g.setColor(Color.WHITE);
-        y += 25; g.drawString("- Bạn chỉ có thể trồng cây trên Chậu (Pot) hoặc trực tiếp trên Đường (Path).", 70, y);
-        y += 25; g.drawString("- 1. Hướng Dương (50 Sun): Tạo 25 Sun mỗi 5 giây.", 70, y);
-        y += 25; g.drawString("- 2/3/5. Peashooter, Sniper, SnowPea: Có 2 thẻ bài riêng biệt cho hướng bắn Trái (L) và Phải (R).", 70, y);
-        y += 25; g.drawString("- 4. WallNut (50 Sun): Siêu trâu bò (30 HP), dùng để chặn đường quái.", 70, y);
-        y += 25; g.drawString("- 6. CherryBomb (150 Sun): Nổ banh xác toàn bộ Zombie trong ô 3x3 rồi biến mất.", 70, y);
-        y += 25; g.drawString("- 7. Chomper (100 Sun): Nuốt 1 Zombie trong ô 3x3, mất 10s để nhai (không thể đánh lúc nhai).", 70, y);
-        
-        y += 40; g.setColor(Color.RED); g.drawString("THÂY MA (ZOMBIES):", 50, y);
-        g.setColor(Color.WHITE);
-        y += 25; g.drawString("- Red Zombie (5 HP): Đi cắn mọi cây ngáng đường.", 70, y);
-        y += 25; g.drawString("- Shooter Zombie (3 HP): Vừa đi vừa ném xương phá cây từ xa. Nếu đụng cây sẽ đứng cắn.", 70, y);
-        
-        btnBack.setBounds((sw - 180) / 2, sh - 90, 180, 46);
+        g.setColor(new Color(26, 30, 38));
+        g.fillRect(0, 0, sw, sh);
+
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        g2.setColor(new Color(255, 220, 80));
+        g2.setFont(new Font("Arial", Font.BOLD, 34));
+        String title = "HƯỚNG DẪN CHƠI";
+        int titleW = g2.getFontMetrics().stringWidth(title);
+        g2.drawString(title, (sw - titleW) / 2, 48);
+
+        Font sectionFont = new Font("Arial", Font.BOLD, 16);
+        Font bodyFont = new Font("Arial", Font.PLAIN, 15);
+        int leftX = 48;
+        int panelW = sw - 96;
+        int y = 68;
+
+        // 1. MỤC TIÊU & CƠ CHẾ CỐT LÕI
+        y = drawInstructionSection(g2, leftX, y, panelW, "1. MỤC TIÊU & CƠ CHẾ CỐT LÕI", new Color(110, 235, 130),
+                sectionFont, bodyFont, new String[] {
+                    "- Thắng / Thua: Diệt hết các đợt quái để thắng (+1 Kim Cương $1000). Chỉ 1 Zombie qua cuối đường -> THUA NGAY!",
+                    "- Trồng cây: Đặt trên ô Chậu (Pot) hoặc Đường đi (Path), tối đa 1 cây/ô. Mỗi thẻ có thời gian hồi chiêu riêng.",
+                    "- Nguồn Sun: Tự động nhận +25 Sun mỗi 10s, +10 Sun khi hạ 1 Zombie và thu hoạch từ Hướng Dương."
+                });
+
+        // 2. THỰC VẬT (THEO VAI TRÒ)
+        y = drawInstructionSection(g2, leftX, y + 10, panelW, "2. THỰC VẬT CHỦ LỰC", new Color(255, 215, 70),
+                sectionFont, bodyFont, new String[] {
+                    "- Kinh tế: Hướng Dương (50 Sun -> +25 Sun/5s)  |  Marigold (50 Sun -> rớt Xu Bạc $10 / Xu Vàng $50 mỗi 24s).",
+                    "- Tấn công (2 thẻ Trái L / Phải R): Peashooter (50 Sun, 1 ST) | Sniper (100 Sun, tầm xa 2 ST) | SnowPea (150 Sun, làm chậm 60%).",
+                    "- Phòng thủ & Khống chế: WallNut (50 Sun, 30 HP chặn quái)  |  CherryBomb (150 Sun, nổ sạch vùng 3x3 ô).",
+                    "- Nuốt chửng: Chomper (150 Sun) nuốt gọn 1 Zombie vùng 3x3 ô, mất ~7s nhai (không thể cắn lúc đang nhai)."
+                });
+
+        // 3. THÂY MA (ZOMBIES)
+        y = drawInstructionSection(g2, leftX, y + 10, panelW, "3. THÂY MA (ZOMBIES)", new Color(255, 105, 95),
+                sectionFont, bodyFont, new String[] {
+                    "- Red Zombie (5 HP): Đi theo lộ trình và đứng cắn mọi cây cản đường.",
+                    "- Shooter Zombie (3 HP): Vừa đi vừa ném đá phá cây tầm xa; chạm cây sẽ đứng lại cắn (tỉ lệ rơi xu cao hơn)."
+                });
+
+        // 4. ĐIỀU KHIỂN & CỬA HÀNG
+        drawInstructionSection(g2, leftX, y + 10, panelW, "4. ĐIỀU KHIỂN & VẬT PHẨM CỬA HÀNG", new Color(100, 215, 255),
+                sectionFont, bodyFont, new String[] {
+                    "- Thao tác: Click thẻ -> Click ô để trồng | Chuột phải: Hủy chọn | Lăn chuột: Cuộn thẻ | P / ESC: Tạm dừng.",
+                    "- Kinh tế Shop: Rê chuột hoặc click nhặt Xu / Kim Cương để mua vật phẩm & Pet Ốc sên tự động nhặt xu.",
+                    "- Phím tắt: [1/F] Đóng băng 5s | [2/C] Kẹo tăng 250% tốc Pet | [3/S] Xẻng Vàng hoàn 50% Sun | [4/M] Xe Cắt Cỏ 1 hàng."
+                });
+
+        g2.dispose();
+        btnBack.setBounds((sw - 180) / 2, sh - 78, 180, 46);
         drawBackButton(g, btnBack, mouseX, mouseY);
+    }
+
+    private int drawInstructionSection(
+            Graphics2D g, int x, int y, int width, String heading, Color headingColor,
+            Font headingFont, Font bodyFont, String[] lines) {
+        int lineH = 23;
+        int padTop = 28;
+        int padBottom = 12;
+        int boxH = padTop + lines.length * lineH + padBottom;
+
+        g.setColor(new Color(38, 44, 56, 220));
+        g.fillRoundRect(x, y, width, boxH, 12, 12);
+        g.setColor(new Color(85, 96, 118));
+        g.setStroke(new BasicStroke(1.2f));
+        g.drawRoundRect(x, y, width, boxH, 12, 12);
+
+        g.setFont(headingFont);
+        g.setColor(headingColor);
+        g.drawString(heading, x + 16, y + 23);
+
+        g.setFont(bodyFont);
+        g.setColor(new Color(236, 240, 245));
+        int textY = y + padTop + 18;
+        for (String line : lines) {
+            g.drawString(line, x + 22, textY);
+            textY += lineH;
+        }
+        return y + boxH;
     }
 
     public void drawBackButton(Graphics2D g, Rectangle r, int mX, int mY) {
