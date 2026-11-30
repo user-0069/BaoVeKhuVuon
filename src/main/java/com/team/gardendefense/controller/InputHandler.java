@@ -63,6 +63,10 @@ public class InputHandler extends MouseAdapter implements KeyListener, MouseWhee
     @Override
     public void keyPressed(KeyEvent e) {
         int code = e.getKeyCode();
+        if (e.isControlDown() && e.isShiftDown() && code == KeyEvent.VK_N) {
+            gm.openLevelEditor();
+            return;
+        }
         if (code == KeyEvent.VK_1 || code == KeyEvent.VK_NUMPAD1 || code == KeyEvent.VK_F) {
             gm.activateIceShroom();
             return;

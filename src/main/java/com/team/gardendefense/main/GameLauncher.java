@@ -16,6 +16,7 @@ public class GameLauncher {
         window.pack();
         window.setLocationRelativeTo(null);
         window.setVisible(true);
+        gamePanel.requestFocusInWindow();
 
         gamePanel.startGameThread(); // Khởi động Game Loop
     }

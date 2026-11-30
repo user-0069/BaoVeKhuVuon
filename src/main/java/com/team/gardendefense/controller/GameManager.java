@@ -203,13 +203,26 @@ public class GameManager {
         }
     }
 
+    private com.team.gardendefense.editor.LevelEditor levelEditorWindow;
+
+    public void openLevelEditor() {
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            if (levelEditorWindow != null && levelEditorWindow.isDisplayable()) {
+                levelEditorWindow.toFront();
+                levelEditorWindow.requestFocus();
+                return;
+            }
+            levelEditorWindow = new com.team.gardendefense.editor.LevelEditor();
+            levelEditorWindow.setVisible(true);
+        });
+    }
+
     // Các Nút bấm chung
     public Rectangle btnPlay = new Rectangle(412, 190, 200, 48);
     public Rectangle btnLevelSelect = new Rectangle(412, 250, 200, 48);
     public Rectangle btnShop = new Rectangle(412, 310, 200, 48);
     public Rectangle btnInstr = new Rectangle(412, 370, 200, 48);
-    public Rectangle btnEditor = new Rectangle(412, 430, 200, 48);
-    public Rectangle btnExit = new Rectangle(412, 490, 200, 48);
+    public Rectangle btnExit = new Rectangle(412, 430, 200, 48);
 
     public Rectangle btnBack = new Rectangle(412, 660, 200, 50);
 
@@ -763,14 +776,12 @@ public class GameManager {
         btnLevelSelect.x = bx;
         btnShop.x = bx;
         btnInstr.x = bx;
-        btnEditor.x = bx;
         btnExit.x = bx;
 
         drawMainMenuChoice(g, btnPlay, 0, "CHƠI NGAY", mouseX, mouseY, new Color(110, 80, 50));
         drawMainMenuChoice(g, btnLevelSelect, 1, "CHỌN LEVEL", mouseX, mouseY, new Color(46, 139, 87));
         drawMainMenuChoice(g, btnShop, 2, "CỬA HÀNG", mouseX, mouseY, new Color(180, 100, 30));
         drawMainMenuChoice(g, btnInstr, 3, "HƯỚNG DẪN", mouseX, mouseY, new Color(110, 80, 50));
-        drawMainMenuChoice(g, btnEditor, 4, "LEVEL EDITOR", mouseX, mouseY, new Color(110, 80, 50));
         drawMainMenuChoice(g, btnExit, 5, "THOÁT", mouseX, mouseY, new Color(110, 80, 50));
 
         // Hiển thị khung số dư xu nhỏ ở góc phải menu chính (co giãn linh hoạt theo số chữ số)
@@ -2022,9 +2033,6 @@ public class GameManager {
                 openShop();
             }
             else if (btnInstr.contains(mX, mY)) state = GameState.INSTRUCTIONS;
-            else if (btnEditor.contains(mX, mY)) {
-                new com.team.gardendefense.editor.LevelEditor().setVisible(true);
-            }
             else if (btnExit.contains(mX, mY)) System.exit(0);
             return;
         } else if (state == GameState.SHOP) {
