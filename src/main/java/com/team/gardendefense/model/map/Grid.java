@@ -64,7 +64,8 @@ public class Grid {
 
         // Vẽ ảnh background nếu có, nếu không fallback màu xanh lá
         if (backgroundImage != null) {
-            int verticalOffset = levelId == 5 || levelId == 6 ? 16
+            int verticalOffset = levelId == 1 || levelId == 3 || levelId == 4 ? 12
+                    : levelId == 5 || levelId == 6 ? 16
                     : levelId == 7 ? 12
                     : levelId == 8 ? 8 : 0;
             g.drawImage(backgroundImage, 0, verticalOffset, totalW, totalH + verticalOffset, null);

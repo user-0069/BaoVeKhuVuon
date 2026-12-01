@@ -31,6 +31,8 @@ import com.team.gardendefense.system.ShopManager;
 import com.team.gardendefense.system.WalletManager;
 import com.team.gardendefense.view.ui.PauseDialog;
 import com.team.gardendefense.view.ui.ShopScreen;
+import com.team.gardendefense.view.ui.WalletDisplay;
+import com.team.gardendefense.view.renderer.Reanim;
 import com.team.gardendefense.model.map.Grid;
 import com.team.gardendefense.model.level.LevelData;
 import com.team.gardendefense.model.level.LevelDataValidator;
@@ -59,9 +61,13 @@ public class GameManager {
     public PetSnail petSnail = null;
     public ShopScreen shopScreen;
     public PauseDialog pauseDialog;
-    public Image coinBankImg;
     private Image mainMenuBackgroundImg;
     private Image mainMenuTitleImg;
+    private Image levelFrameImg;
+    private Image levelSelectBackgroundImg;
+    private Image tutorialBackgroundImg;
+    private final Reanim[] levelPreviewAnimations = new Reanim[9];
+    private double levelPreviewAnimationTicks;
     private Image[] mainMenuBarImages;
     private Image sunIconImg;
     private Image victoryBoardImg;
@@ -120,20 +126,13 @@ public class GameManager {
         public int cols;
         public int rows;
         public Rectangle cardRect;
-        public Rectangle btnPlayRect;
     }
     public List<LevelPreview> availableLevels = new ArrayList<>();
     // Trạng thái cuộn cho mục chọn Level
     public int levelScrollOffset = 0;
     public int maxLevelScroll = 0;
-    public boolean isDraggingLevelScrollbar = false;
-    private int dragStartY = 0;
-    private int dragStartOffset = 0;
-    private Rectangle levelScrollTrackRect = new Rectangle();
-    private Rectangle levelScrollThumbRect = new Rectangle();
     private int levelSelectViewY = 120;
     private int levelSelectViewH = 400;
-    private int levelSelectScrollTrackH = 390;
 
     // Menu động chứa thẻ bài thực vật
     public class PlantCard {
@@ -268,7 +267,6 @@ public class GameManager {
     public Image scrollRightHlImg;
     public Image scrollRightDisImg;
     public Image btnBackPvzImg;
-    public Image btnBackPvzHlImg;
 
     public void spawnZombieLimb(ZombieLimb limb) {
         if (limb != null) {
@@ -287,7 +285,6 @@ public class GameManager {
     public GameManager() {
         shopScreen = new ShopScreen(this);
         pauseDialog = new PauseDialog(this);
-        coinBankImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/coinbank.png");
         shovelImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/Shovel.png");
         shovelBankImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/ShovelBank.png");
         mowerIconImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/icon_roofcleaner.png");
@@ -299,10 +296,20 @@ public class GameManager {
         scrollRightImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/zombatar_next_button.png");
         scrollRightHlImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/zombatar_next_button_highlight.png");
         scrollRightDisImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/zombatar_next_button_disabled.png");
-        btnBackPvzImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/Almanac_CloseButton.png");
-        btnBackPvzHlImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/Almanac_CloseButtonHighlight.png");
+        btnBackPvzImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/back_button_quay_lai.png");
         mainMenuBackgroundImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/mainbg.png");
         mainMenuTitleImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/titlegame.png");
+        levelFrameImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/levelframe.png");
+        levelSelectBackgroundImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/pickmapbg.png");
+        tutorialBackgroundImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/tutorialbg.png");
+        levelPreviewAnimations[1] = Reanim.load("PeaShooterSingle.reanim");
+        levelPreviewAnimations[2] = Reanim.load("SunFlower.reanim");
+        levelPreviewAnimations[3] = Reanim.load("Wallnut.reanim");
+        levelPreviewAnimations[4] = Reanim.load("CherryBomb.reanim");
+        levelPreviewAnimations[5] = Reanim.load("PeaShooter.reanim");
+        levelPreviewAnimations[6] = Reanim.load("Chomper.reanim");
+        levelPreviewAnimations[7] = Reanim.load("SnowPea.reanim");
+        levelPreviewAnimations[8] = Reanim.load("Marigold.reanim");
         mainMenuBarImages = loadMainMenuBarImages();
         sunIconImg = loadSunIconImage();
         victoryBoardImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/victoryboard.png");
@@ -372,7 +379,6 @@ public class GameManager {
     public void openLevelSelect() {
         scanAvailableLevels();
         levelScrollOffset = 0;
-        isDraggingLevelScrollbar = false;
         state = GameState.LEVEL_SELECT;
         if (panel != null) panel.resizeForLevel(Constants.COLS, Constants.ROWS);
     }
@@ -542,6 +548,9 @@ public class GameManager {
     }
 
     public void update() {
+        if (state == GameState.LEVEL_SELECT) {
+            levelPreviewAnimationTicks++;
+        }
         if (state == GameState.SHOP) {
             shopScreen.update();
             return;
@@ -784,67 +793,52 @@ public class GameManager {
         drawMainMenuChoice(g, btnInstr, 3, "HƯỚNG DẪN", mouseX, mouseY, new Color(110, 80, 50));
         drawMainMenuChoice(g, btnExit, 5, "THOÁT", mouseX, mouseY, new Color(110, 80, 50));
 
-        // Hiển thị khung số dư xu nhỏ ở góc phải menu chính (co giãn linh hoạt theo số chữ số)
-        int coins = WalletManager.getInstance().getCoins();
-        String coinStr = "$ " + String.format(java.util.Locale.US, "%,d", coins);
-        Font coinFont = new Font("Arial", Font.BOLD, 18);
-        FontMetrics fm = g.getFontMetrics(coinFont);
-        int textW = fm.stringWidth(coinStr);
-        int mbW = Math.max(150, textW + 54);
-        int mbX = sw - mbW - 20;
-        int mbY = 20;
-
-        g.setColor(new Color(0, 0, 0, 160));
-        g.fillRoundRect(mbX, mbY, mbW, 40, 10, 10);
-        g.setColor(new Color(255, 215, 0));
-        g.drawRoundRect(mbX, mbY, mbW, 40, 10, 10);
-        if (coinBankImg != null) {
-            g.drawImage(coinBankImg, mbX + 6, mbY + 4, 32, 32, null);
-        }
-        g.setFont(coinFont);
-        g.setColor(new Color(255, 220, 50));
-        g.drawString(coinStr, mbX + 44, mbY + 27);
+        WalletDisplay.draw(g, WalletManager.getInstance().getCoins(), sw - 20, 20, 50);
     }
 
     private void drawLevelSelect(Graphics2D g) {
         int sw = getScreenWidth();
         int sh = getScreenHeight();
 
-        // Nền tối phong cách khu vườn
+        // Nền màn chọn level
         g.setColor(new Color(24, 34, 28));
         g.fillRect(0, 0, sw, sh);
-
-        // Tiêu đề
-        g.setColor(new Color(255, 215, 0));
-        g.setFont(new Font("Arial", Font.BOLD, 40));
-        String title = "CHỌN MÀN CHƠI";
-        int tw = g.getFontMetrics().stringWidth(title);
-        g.drawString(title, (sw - tw) / 2, 65);
-
-        g.setColor(new Color(200, 220, 200));
-        g.setFont(new Font("Arial", Font.PLAIN, 16));
-        String sub = "Hãy chọn màn phòng thủ bạn muốn thử sức:";
-        int subW = g.getFontMetrics().stringWidth(sub);
-        g.drawString(sub, (sw - subW) / 2, 98);
+        if (levelSelectBackgroundImg != null
+                && levelSelectBackgroundImg.getWidth(null) > 0
+                && levelSelectBackgroundImg.getHeight(null) > 0) {
+            int imageWidth = levelSelectBackgroundImg.getWidth(null);
+            int imageHeight = levelSelectBackgroundImg.getHeight(null);
+            double scale = Math.max((double) sw / imageWidth, (double) sh / imageHeight) * 1.12;
+            int drawWidth = (int) Math.ceil(imageWidth * scale);
+            int drawHeight = (int) Math.ceil(imageHeight * scale);
+            int drawY = -(drawHeight - sh) * 3 / 10;
+            Graphics2D backgroundGraphics = (Graphics2D) g.create();
+            try {
+                backgroundGraphics.clipRect(0, 0, sw, sh);
+                backgroundGraphics.drawImage(levelSelectBackgroundImg,
+                        0, drawY,
+                        drawWidth, drawHeight, null);
+            } finally {
+                backgroundGraphics.dispose();
+            }
+        }
 
         // Kích thước viewport cho danh sách cuộn
-        levelSelectViewY = 120;
-        levelSelectViewH = Math.max(100, sh - 205); // Chừa 120px phía trên và 85px phía dưới cho thanh điều hướng
+        levelSelectViewY = Math.max(100, sh / 5);
+        levelSelectViewH = Math.max(100, sh - levelSelectViewY - 112);
 
         // Danh sách thẻ màn chơi
-        int cardW = 380;
-        int cardH = 210;
-        int gapX = 35;
-        int gapY = 25;
-
         int count = availableLevels.size();
-        int cols = (count <= 1) ? 1 : 2;
-        int totalW = cols * cardW + (cols - 1) * gapX;
-        int startX = (sw - totalW) / 2;
+        int cardW = Math.min(420, Math.max(220, sw - 60));
+        int frameWidth = levelFrameImg == null ? 1756 : levelFrameImg.getWidth(null);
+        int frameHeight = levelFrameImg == null ? 1862 : levelFrameImg.getHeight(null);
+        int cardH = cardW * frameHeight / frameWidth;
+        int gapX = 24;
 
-        int totalRows = (count + cols - 1) / cols;
-        int contentH = totalRows * cardH + (totalRows > 1 ? (totalRows - 1) * gapY : 0) + 20;
-        maxLevelScroll = Math.max(0, contentH - levelSelectViewH);
+        int totalW = count * cardW + Math.max(0, count - 1) * gapX;
+        int startX = totalW + 60 <= sw ? (sw - totalW) / 2 : 30;
+        int contentW = totalW + 60;
+        maxLevelScroll = Math.max(0, contentW - sw);
         levelScrollOffset = Math.max(0, Math.min(maxLevelScroll, levelScrollOffset));
 
         // Vẽ danh sách thẻ bài với Clipping
@@ -853,139 +847,93 @@ public class GameManager {
 
         for (int i = 0; i < count; i++) {
             LevelPreview lp = availableLevels.get(i);
-            int colIdx = i % cols;
-            int rowIdx = i / cols;
-            int cx = startX + colIdx * (cardW + gapX);
-            int cy = levelSelectViewY + 10 + rowIdx * (cardH + gapY) - levelScrollOffset;
+            int cx = startX + i * (cardW + gapX) - levelScrollOffset;
+            int cy = levelSelectViewY + 10;
 
             lp.cardRect = new Rectangle(cx, cy, cardW, cardH);
-            boolean inView = (cy + cardH >= levelSelectViewY && cy <= levelSelectViewY + levelSelectViewH);
-            boolean hover = inView && (mouseY >= levelSelectViewY && mouseY <= levelSelectViewY + levelSelectViewH)
+            boolean inView = (cx + cardW >= 0 && cx <= sw
+                    && cy + cardH >= levelSelectViewY && cy <= levelSelectViewY + levelSelectViewH);
+            boolean hover = inView && mouseX >= 0 && mouseX <= sw
+                    && mouseY >= levelSelectViewY && mouseY <= levelSelectViewY + levelSelectViewH
                     && lp.cardRect.contains(mouseX, mouseY);
 
-            // Nền thẻ bài
-            gCards.setColor(hover ? new Color(42, 60, 48) : new Color(34, 46, 38));
-            gCards.fillRoundRect(cx, cy, cardW, cardH, 16, 16);
+            int drawWidth = cardW + (hover ? 4 : 0);
+            int drawHeight = cardH + (hover ? 4 : 0);
+            int drawX = cx - (drawWidth - cardW) / 2;
+            int drawY = cy - (drawHeight - cardH) / 2;
+            if (levelFrameImg != null) {
+                gCards.drawImage(levelFrameImg, drawX, drawY, drawWidth, drawHeight, null);
+            } else {
+                gCards.setColor(hover ? new Color(42, 60, 48) : new Color(34, 46, 38));
+                gCards.fillRoundRect(drawX, drawY, drawWidth, drawHeight, 16, 16);
+                gCards.setColor(hover ? new Color(100, 220, 120) : new Color(60, 100, 70));
+                gCards.setStroke(new BasicStroke(hover ? 2.5f : 1.5f));
+                gCards.drawRoundRect(drawX, drawY, drawWidth, drawHeight, 16, 16);
+                gCards.setStroke(new BasicStroke(1.0f));
+            }
 
-            // Viền thẻ bài
-            gCards.setColor(hover ? new Color(100, 220, 120) : new Color(60, 100, 70));
-            gCards.setStroke(new BasicStroke(hover ? 2.5f : 1.5f));
-            gCards.drawRoundRect(cx, cy, cardW, cardH, 16, 16);
-            gCards.setStroke(new BasicStroke(1.0f));
+            if (lp.id > 0 && lp.id < levelPreviewAnimations.length) {
+                Reanim previewAnimation = levelPreviewAnimations[lp.id];
+                if (previewAnimation != null) {
+                    float plantScale = 2.0f;
+                    float plantCenterX = cx + cardW * 0.526f;
+                    float plantCenterY = cy + cardH * 0.359f;
+                    double animationTime = levelPreviewAnimationTicks + lp.id * 17.0;
+                    previewAnimation.draw(gCards, plantCenterX - 40 * plantScale,
+                            plantCenterY - 40 * plantScale, plantScale, "idle",
+                            animationTime, animationTime, false);
+                }
+            }
 
-            // Badge Màn chơi (ví dụ: MÀN 1, MÀN 2)
-            gCards.setColor(new Color(46, 139, 87));
-            gCards.fillRoundRect(cx + 18, cy + 16, 85, 26, 8, 8);
-            gCards.setColor(Color.WHITE);
-            gCards.setFont(new Font("Arial", Font.BOLD, 13));
-            gCards.drawString("MÀN " + lp.id, cx + 32, cy + 34);
+            gCards.setColor(new Color(55, 48, 41));
+            gCards.setFont(new Font("Arial", Font.BOLD, Math.max(11, cardW / 20)));
+            String levelText = "MÀN " + lp.id;
+            int levelTextWidth = gCards.getFontMetrics().stringWidth(levelText);
+            gCards.drawString(levelText, cx + (cardW - levelTextWidth) / 2,
+                    cy + (int) (cardH * 0.735));
 
-            // Tên màn chơi
-            gCards.setColor(Color.WHITE);
-            gCards.setFont(new Font("Arial", Font.BOLD, 19));
-            String name = lp.name;
-            if (name.length() > 22) name = name.substring(0, 20) + "...";
-            gCards.drawString(name, cx + 115, cy + 36);
-
-            // Đường gạch ngang phân cách nhẹ
-            gCards.setColor(new Color(60, 80, 70));
-            gCards.drawLine(cx + 18, cy + 52, cx + cardW - 18, cy + 52);
-
-            // Thông số chi tiết
-            gCards.setFont(new Font("Arial", Font.PLAIN, 15));
-            gCards.setColor(new Color(230, 230, 230));
-
-            // Sun
-            gCards.setColor(new Color(255, 215, 0));
-            gCards.fillOval(cx + 22, cy + 68, 14, 14);
-            gCards.setColor(new Color(230, 230, 230));
-            gCards.drawString("Sun khởi đầu: " + lp.initialSun, cx + 45, cy + 81);
-
-            // Waves
-            gCards.drawString("Đợt quái: " + lp.waveCount + " Waves", cx + 22, cy + 106);
-
-            // Map Size
-            gCards.drawString("Kích thước: " + lp.cols + " cột x " + lp.rows + " hàng", cx + 22, cy + 131);
-
-            // Nút bấm "VÀO CHƠI"
-            int btnW = 200;
-            int btnH = 38;
-            int bx = cx + (cardW - btnW) / 2;
-            int by = cy + cardH - btnH - 16;
-            lp.btnPlayRect = new Rectangle(bx, by, btnW, btnH);
-
-            boolean btnHover = inView && (mouseY >= levelSelectViewY && mouseY <= levelSelectViewY + levelSelectViewH)
-                    && lp.btnPlayRect.contains(mouseX, mouseY);
-            gCards.setColor(btnHover ? new Color(70, 190, 90) : new Color(46, 139, 87));
-            gCards.fillRoundRect(bx, by, btnW, btnH, 10, 10);
-            gCards.setColor(Color.WHITE);
-            gCards.drawRoundRect(bx, by, btnW, btnH, 10, 10);
-            gCards.setFont(new Font("Arial", Font.BOLD, 15));
-            String playText = "VÀO CHƠI";
-            int ptw = gCards.getFontMetrics().stringWidth(playText);
-            gCards.drawString(playText, bx + (btnW - ptw) / 2, by + 24);
+            gCards.setFont(new Font("Arial", Font.PLAIN, Math.max(10, cardW / 25)));
+            int infoX = cx + cardW * 21 / 100;
+            gCards.drawString("Sun khởi đầu: " + lp.initialSun, infoX, cy + (int) (cardH * 0.80));
+            gCards.drawString("Đợt quái: " + lp.waveCount, infoX, cy + (int) (cardH * 0.86));
         }
         gCards.dispose();
 
-        // Vẽ thanh cuộn nếu danh sách màn chơi dài vượt quá khung nhìn
-        if (maxLevelScroll > 0) {
-            int scrollTrackX = startX + totalW + 20;
-            if (scrollTrackX + 16 > sw - 10) scrollTrackX = sw - 22;
-            int scrollTrackY = levelSelectViewY + 4;
-            int scrollTrackW = 12;
-            levelSelectScrollTrackH = levelSelectViewH - 8;
-
-            // Rãnh cuộn (Track)
-            g.setColor(new Color(15, 25, 20, 210));
-            g.fillRoundRect(scrollTrackX, scrollTrackY, scrollTrackW, levelSelectScrollTrackH, 8, 8);
-            g.setColor(new Color(45, 80, 55));
-            g.drawRoundRect(scrollTrackX, scrollTrackY, scrollTrackW, levelSelectScrollTrackH, 8, 8);
-
-            // Cục trượt (Thumb)
-            int thumbH = Math.max(45, (int) ((float) levelSelectViewH / contentH * levelSelectScrollTrackH));
-            int scrollableRange = levelSelectScrollTrackH - thumbH;
-            int thumbY = scrollTrackY + (int) ((float) levelScrollOffset / maxLevelScroll * scrollableRange);
-
-            levelScrollTrackRect.setBounds(scrollTrackX - 4, scrollTrackY, scrollTrackW + 8, levelSelectScrollTrackH);
-            levelScrollThumbRect.setBounds(scrollTrackX - 2, thumbY, scrollTrackW + 4, thumbH);
-
-            boolean thumbHover = levelScrollThumbRect.contains(mouseX, mouseY) || isDraggingLevelScrollbar;
-            g.setColor(thumbHover ? new Color(65, 175, 100) : new Color(46, 130, 80));
-            g.fillRoundRect(scrollTrackX + 1, thumbY, scrollTrackW - 2, thumbH, 8, 8);
-            g.setColor(thumbHover ? new Color(130, 235, 160) : new Color(75, 165, 110));
-            g.drawRoundRect(scrollTrackX + 1, thumbY, scrollTrackW - 2, thumbH, 8, 8);
-
-            // Các khấc gờ ma sát ở giữa cục trượt
-            int midY = thumbY + thumbH / 2;
-            g.setColor(new Color(25, 60, 40));
-            g.drawLine(scrollTrackX + 3, midY - 4, scrollTrackX + scrollTrackW - 4, midY - 4);
-            g.drawLine(scrollTrackX + 3, midY, scrollTrackX + scrollTrackW - 4, midY);
-            g.drawLine(scrollTrackX + 3, midY + 4, scrollTrackX + scrollTrackW - 4, midY + 4);
-            g.setColor(new Color(90, 190, 130, 180));
-            g.drawLine(scrollTrackX + 3, midY - 3, scrollTrackX + scrollTrackW - 4, midY - 3);
-            g.drawLine(scrollTrackX + 3, midY + 1, scrollTrackX + scrollTrackW - 4, midY + 1);
-            g.drawLine(scrollTrackX + 3, midY + 5, scrollTrackX + scrollTrackW - 4, midY + 5);
-        } else {
-            levelScrollTrackRect.setBounds(0, 0, 0, 0);
-            levelScrollThumbRect.setBounds(0, 0, 0, 0);
-        }
-
         // Băng đáy (Footer) che mờ bên dưới giúp nút Quay Lại nổi bật và các thẻ bài cuộn ẩn dưới chân trang
-        g.setColor(new Color(24, 34, 28));
-        g.fillRect(0, sh - 85, sw, 85);
-        g.setColor(new Color(40, 60, 48));
-        g.drawLine(0, sh - 85, sw, sh - 85);
+        g.setColor(new Color(24, 34, 28, levelSelectBackgroundImg == null ? 255 : 110));
+        g.fillRect(0, sh - 112, sw, 112);
+        g.setColor(new Color(40, 60, 48, levelSelectBackgroundImg == null ? 255 : 180));
+        g.drawLine(0, sh - 112, sw, sh - 112);
 
         // Nút quay lại Menu
-        btnBack.setBounds((sw - 180) / 2, sh - 68, 180, 46);
+        btnBack.setBounds((sw - 180) / 2, sh - 100, 180, 92);
         drawBackButton(g, btnBack, mouseX, mouseY);
     }
 
     private void drawInstructions(Graphics2D g) {
         int sw = getScreenWidth();
         int sh = getScreenHeight();
-        g.setColor(new Color(26, 30, 38));
-        g.fillRect(0, 0, sw, sh);
+        if (tutorialBackgroundImg != null) {
+            int imageWidth = tutorialBackgroundImg.getWidth(null);
+            int imageHeight = tutorialBackgroundImg.getHeight(null);
+            if (imageWidth > 0 && imageHeight > 0) {
+                double scale = Math.max((double) sw / imageWidth, (double) sh / imageHeight);
+                int cropWidth = (int) Math.round(sw / scale);
+                int cropHeight = (int) Math.round(sh / scale);
+                int cropX = (imageWidth - cropWidth) / 2;
+                int cropY = (imageHeight - cropHeight) / 2;
+                g.drawImage(tutorialBackgroundImg, 0, 0, sw, sh,
+                        cropX, cropY, cropX + cropWidth, cropY + cropHeight, null);
+                g.setColor(new Color(0, 0, 0, 85));
+                g.fillRect(0, 0, sw, sh);
+            } else {
+                g.setColor(new Color(26, 30, 38));
+                g.fillRect(0, 0, sw, sh);
+            }
+        } else {
+            g.setColor(new Color(26, 30, 38));
+            g.fillRect(0, 0, sw, sh);
+        }
 
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -1035,7 +983,11 @@ public class GameManager {
                 });
 
         g2.dispose();
-        btnBack.setBounds((sw - 180) / 2, sh - 78, 180, 46);
+        int backWidth = 180;
+        int backHeight = 92;
+        int backX = sw - backWidth - 24;
+        int backY = sh - backHeight - 18;
+        btnBack.setBounds(backX, backY, backWidth, backHeight);
         drawBackButton(g, btnBack, mouseX, mouseY);
     }
 
@@ -1070,13 +1022,10 @@ public class GameManager {
     public void drawBackButton(Graphics2D g, Rectangle r, int mX, int mY) {
         boolean hover = r.contains(mX, mY);
         if (btnBackPvzImg != null) {
-            Image img = (hover && btnBackPvzHlImg != null) ? btnBackPvzHlImg : btnBackPvzImg;
-            g.drawImage(img, r.x, r.y, r.width, r.height, null);
-            g.setFont(new Font("Arial", Font.BOLD, 16));
-            g.setColor(hover ? Color.WHITE : new Color(225, 225, 225));
-            String text = "QUAY LẠI";
-            int tw = g.getFontMetrics().stringWidth(text);
-            g.drawString(text, r.x + (r.width - tw) / 2, r.y + (r.height + 12) / 2);
+            int drawWidth = r.width + (hover ? 4 : 0);
+            int drawHeight = r.height + (hover ? 2 : 0);
+            g.drawImage(btnBackPvzImg, r.x - (drawWidth - r.width) / 2,
+                    r.y - (drawHeight - r.height) / 2, drawWidth, drawHeight, null);
         } else {
             drawButton(g, r, "QUAY LẠI", mX, mY);
         }
@@ -1271,33 +1220,16 @@ public class GameManager {
         btnInGameMenu.setBounds(menuX, 12, menuW, 32);
         drawPvZWoodButton(g, btnInGameMenu, "MENU", mouseX, mouseY);
 
-        // Khung hiển thị Ví Tiền ở bên trái nút Menu (co giãn linh hoạt, không bao giờ tràn khung hay che nút khác)
-        int coins = WalletManager.getInstance().getCoins();
-        String coinStr = "$ " + String.format(java.util.Locale.US, "%,d", coins);
-        Font coinFont = new Font("Arial", Font.BOLD, 15);
-        FontMetrics fm = g.getFontMetrics(coinFont);
-        int textW = fm.stringWidth(coinStr);
-        int bankW = Math.max(125, textW + 42);
-        int bankX = menuX - bankW - 12;
         int bankY = 12;
-        coinBankTargetX = bankX + 17;
-        coinBankTargetY = bankY + 16;
-
-        g.setColor(new Color(0, 0, 0, 180));
-        g.fillRoundRect(bankX, bankY, bankW, 32, 10, 10);
-        g.setColor(new Color(255, 215, 0));
-        g.drawRoundRect(bankX, bankY, bankW, 32, 10, 10);
-        if (coinBankImg != null) {
-            g.drawImage(coinBankImg, bankX + 4, bankY + 3, 26, 26, null);
-        } else {
-            g.fillOval(bankX + 6, bankY + 4, 24, 24);
-        }
-        g.setColor(new Color(255, 220, 50));
-        g.setFont(coinFont);
-        g.drawString(coinStr, bankX + 34, bankY + 22);
+        Rectangle walletBounds = WalletDisplay.draw(g, WalletManager.getInstance().getCoins(),
+                menuX - 12, bankY, 40);
+        int bankX = walletBounds.x;
+        int bankW = walletBounds.width;
+        coinBankTargetX = WalletDisplay.getMoneyBagCenterX(walletBounds);
+        coinBankTargetY = bankY + walletBounds.height / 2;
 
         // Nút Shop trong game đồng bộ kích thước và vị trí ngay dưới Ví Tiền
-        btnInGameShop.setBounds(bankX, 48, bankW, 24);
+        btnInGameShop.setBounds(bankX, bankY + walletBounds.height + 4, bankW, 24);
         drawSmallButton(g, btnInGameShop, "CỬA HÀNG", mouseX, mouseY);
 
         // Hiệu ứng số tiền nảy bay lên (+10, +50, +1000)
@@ -2047,23 +1979,11 @@ public class GameManager {
                 return;
             }
 
-            // Click trên thanh cuộn (page up / page down khi click vào rãnh ngoài thumb)
-            if (maxLevelScroll > 0 && levelScrollTrackRect != null && levelScrollTrackRect.contains(mX, mY)) {
-                if (levelScrollThumbRect != null && !levelScrollThumbRect.contains(mX, mY)) {
-                    if (mY < levelScrollThumbRect.y) {
-                        levelScrollOffset = Math.max(0, levelScrollOffset - 180);
-                    } else {
-                        levelScrollOffset = Math.min(maxLevelScroll, levelScrollOffset + 180);
-                    }
-                    return;
-                }
-            }
-
             // Chỉ cho phép click vào màn chơi nếu con trỏ nằm trong khung viewport
-            if (mY >= levelSelectViewY && mY <= levelSelectViewY + levelSelectViewH) {
+            if (mX >= 0 && mX < getScreenWidth()
+                    && mY >= levelSelectViewY && mY <= levelSelectViewY + levelSelectViewH) {
                 for (LevelPreview lp : availableLevels) {
-                    if ((lp.btnPlayRect != null && lp.btnPlayRect.contains(mX, mY)) ||
-                        (lp.cardRect != null && lp.cardRect.contains(mX, mY))) {
+                    if (lp.cardRect != null && lp.cardRect.contains(mX, mY)) {
                         startLevel(lp.id);
                         return;
                     }
@@ -2257,7 +2177,9 @@ public class GameManager {
             if (mY <= 85) {
                 cardScrollOffset = Math.max(0, Math.min(maxCardScroll, cardScrollOffset + rotation * 32));
             }
-        } else if (state == GameState.LEVEL_SELECT && maxLevelScroll > 0) {
+        } else if (state == GameState.LEVEL_SELECT && maxLevelScroll > 0
+                && mX >= 0 && mX < getScreenWidth()
+                && mY >= levelSelectViewY && mY <= levelSelectViewY + levelSelectViewH) {
             levelScrollOffset = Math.max(0, Math.min(maxLevelScroll, levelScrollOffset + rotation * 48));
         }
     }
@@ -2267,13 +2189,6 @@ public class GameManager {
             pauseDialog.handleMousePressed(mX, mY);
             return;
         }
-        if (state == GameState.LEVEL_SELECT && maxLevelScroll > 0) {
-            if (levelScrollThumbRect != null && levelScrollThumbRect.contains(mX, mY)) {
-                isDraggingLevelScrollbar = true;
-                dragStartY = mY;
-                dragStartOffset = levelScrollOffset;
-            }
-        }
     }
 
     public void handleMouseDragged(int mX, int mY) {
@@ -2281,18 +2196,9 @@ public class GameManager {
             pauseDialog.handleMouseDragged(mX, mY);
             return;
         }
-        if (state == GameState.LEVEL_SELECT && isDraggingLevelScrollbar && maxLevelScroll > 0) {
-            int deltaY = mY - dragStartY;
-            int trackScrollableH = levelSelectScrollTrackH - levelScrollThumbRect.height;
-            if (trackScrollableH > 0) {
-                int newOffset = dragStartOffset + (int) ((float) deltaY / trackScrollableH * maxLevelScroll);
-                levelScrollOffset = Math.max(0, Math.min(maxLevelScroll, newOffset));
-            }
-        }
     }
 
     public void handleMouseReleased(int mX, int mY) {
-        isDraggingLevelScrollbar = false;
         pauseDialog.handleMouseReleased();
     }
 
