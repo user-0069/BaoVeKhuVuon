@@ -964,7 +964,7 @@ public class GameManager {
                     "- Kinh tế: Hướng Dương (50 Sun -> +25 Sun/5s)  |  Marigold (50 Sun -> rớt Xu Bạc $10 / Xu Vàng $50 mỗi 24s).",
                     "- Tấn công (2 thẻ Trái L / Phải R): Peashooter (50 Sun, 1 ST) | Sniper (100 Sun, tầm xa 2 ST) | SnowPea (150 Sun, làm chậm 60%).",
                     "- Phòng thủ & Khống chế: WallNut (50 Sun, 30 HP chặn quái)  |  CherryBomb (150 Sun, nổ sạch vùng 3x3 ô).",
-                    "- Nuốt chửng: Chomper (150 Sun) nuốt gọn 1 Zombie vùng 3x3 ô, mất ~7s nhai (không thể cắn lúc đang nhai)."
+                    "- Nuốt chửng: Chomper (100 Sun) nuốt gọn 1 Zombie vùng 3x3 ô, mất ~7s nhai (không thể cắn lúc đang nhai)."
                 });
 
         // 3. THÂY MA (ZOMBIES)
@@ -2134,7 +2134,7 @@ public class GameManager {
                 else if (selectedPlant == 4) cost = Constants.COST_WALLNUT;
                 else if (selectedPlant == 5 || selectedPlant == 10) cost = Constants.COST_SNOWPEA;
                 else if (selectedPlant == 6) cost = 150;
-                else if (selectedPlant == 7) cost = 150;
+                else if (selectedPlant == 7) cost = Constants.COST_CHOMPER;
                 else if (selectedPlant == 11) cost = Constants.COST_MARIGOLD;
 
                 if (sun >= cost) {
