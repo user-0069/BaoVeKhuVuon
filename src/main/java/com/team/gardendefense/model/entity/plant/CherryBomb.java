@@ -14,14 +14,15 @@ public class CherryBomb extends Plant {
     private final int BLAST_DURATION = 24; // ~0.4s blast display
     private boolean hasExploded = false;
 
-    public CherryBomb(int col, int row, GameManager gameManager) {
-        super(col, row);
-        // Health đặt cao để không bị zombie giết trước khi nổ.
-        // takeDamage() bị override nên con số này chỉ là placeholder.
-        this.health = Constants.HP_CHERRYBOMB;
-        this.maxHealth = Constants.HP_CHERRYBOMB;
-        this.image = ImageLoader.getImage("src/main/resources/assets/images/CherryBomb.png");
+    public CherryBomb(int col, int row) {
+        // Máu chỉ để hiển thị, vì takeDamage() bên dưới bỏ qua mọi sát thương
+        super(col, row, Constants.HP_CHERRYBOMB, "CherryBomb.png");
         setAnimation("CherryBomb.reanim");
+    }
+
+    @Override
+    public int getCost() {
+        return Constants.COST_CHERRYBOMB;
     }
 
     /** CherryBomb bất tử — không nhận damage từ zombie. */
@@ -49,8 +50,8 @@ public class CherryBomb extends Plant {
         hasExploded = true;
         AudioManager.getInstance().playCherryBombSound();
         // Kill all zombies in 3x3 area
-        for (Monster zombie : gm.zombies) {
-            if (Math.abs(zombie.x - this.x) <= Constants.TILE_SIZE * Constants.RANGE_CHERRYBOMB && Math.abs(zombie.y - this.y) <= Constants.TILE_SIZE * Constants.RANGE_CHERRYBOMB) {
+        for (Monster zombie : gm.getZombies()) {
+            if (isInRange(zombie, Constants.RANGE_CHERRYBOMB)) {
                 zombie.takeDamage(Constants.DMG_CHERRYBOMB);
             }
         }

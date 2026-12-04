@@ -3,7 +3,6 @@ import com.team.gardendefense.model.level.WaveData;
 import com.team.gardendefense.model.level.SpawnerData;
 import com.team.gardendefense.model.level.Waypoint;
 import com.team.gardendefense.model.entity.monster.*;
-import com.team.gardendefense.utils.Constants;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -77,8 +76,8 @@ public class WaveManager {
                     else if (zId == 2) monster = new ShooterZombie(as.data.waypoints);
                     
                     if (monster != null) {
-                        gm.zombies.add(monster);
-                        gm.triggerZombieSpawnAlert(monster.x, monster.y, as.data.waypoints);
+                        gm.addZombie(monster);
+                        gm.triggerZombieSpawnAlert(monster.getX(), monster.getY(), as.data.waypoints);
                     }
                     
                     as.zIndex++; // Tiến sang con quái tiếp theo của Spawner này

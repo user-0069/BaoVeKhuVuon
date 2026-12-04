@@ -41,10 +41,13 @@ public class Sunflower extends Plant {
     private static final int SUN_POP_DURATION = 35;
 
     public Sunflower(int col, int row) { 
-        super(col, row); 
-        this.health = Constants.HP_SUNFLOWER; this.maxHealth = Constants.HP_SUNFLOWER;
-        this.image = ImageLoader.getImage("src/main/resources/assets/images/Sunflower_full.png");
+        super(col, row, Constants.HP_SUNFLOWER, "Sunflower_full.png");
         setAnimation("SunFlower.reanim");
+    }
+
+    @Override
+    public int getCost() {
+        return Constants.COST_SUNFLOWER;
     }
 
     @Override
@@ -54,7 +57,7 @@ public class Sunflower extends Plant {
             sunPopTimer--;
         }
         if (sunTimer >= Constants.RATE_SUNFLOWER) {
-            gm.sun += Constants.AMOUNT_SUNFLOWER;
+            gm.addSun(Constants.AMOUNT_SUNFLOWER);
             sunTimer = 0;
             sunPopTimer = SUN_POP_DURATION;
         }

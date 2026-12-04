@@ -93,7 +93,7 @@ public class PetSnail implements IAutoCollector {
         float minDistance = Float.MAX_VALUE;
         Coin nearest = null;
 
-        for (Coin c : gm.coins) {
+        for (Coin c : gm.getCoins()) {
             if (c.isDead() || c.state == Coin.State.COLLECTING) continue;
             float dist = (float) Math.hypot(c.x - x, c.y - y);
             if (dist < minDistance) {

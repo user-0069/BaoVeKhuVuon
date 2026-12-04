@@ -1,7 +1,4 @@
 package com.team.gardendefense.model.entity.monster;
-import java.awt.Graphics2D;
-import com.team.gardendefense.utils.ImageLoader;
-import java.awt.Color;
 import java.awt.Rectangle;
 import com.team.gardendefense.utils.Constants;
 import com.team.gardendefense.controller.GameManager;
@@ -16,15 +13,8 @@ public class ShooterZombie extends Monster {
     private int shootTimer = 0;
 
     public ShooterZombie(Waypoint[] wps) {
-        this.waypoints = wps;
-        if (wps != null && wps.length > 0) {
-            this.x = wps[0].col * Constants.TILE_SIZE;
-            this.y = wps[0].row * Constants.TILE_SIZE;
-        } else { this.x = -Constants.TILE_SIZE; this.y = 0; }
-
-        this.health = Constants.HP_ZOMBIE_SHOOTER; this.maxHp = Constants.HP_ZOMBIE_SHOOTER;
+        super(wps, Constants.HP_ZOMBIE_SHOOTER, "Zombie_full.png");
         this.isMiniBoss = true;
-        this.image = ImageLoader.getImage("src/main/resources/assets/images/Zombie_full.png");
         setAnimation("Zombie.reanim");
     }
 
@@ -36,7 +26,7 @@ public class ShooterZombie extends Monster {
         }
 
         // Rơi cánh tay khi zombie còn 1 nửa máu
-        if (!armDropped && health <= maxHp / 2) {
+        if (!armDropped && health <= maxHealth / 2) {
             armDropped = true;
             lostArm = true;
             if (gm != null) {
@@ -62,7 +52,7 @@ public class ShooterZombie extends Monster {
         advanceAnimation(speed / baseSpeed);
 
         if (attackTarget != null) {
-            if (attackTarget.isDead() || (gm != null && !gm.plants.contains(attackTarget))) {
+            if (attackTarget.isDead() || (gm != null && !gm.getPlants().contains(attackTarget))) {
                 attackTarget = null;
             } else {
                 // Đứng lại cắn nếu đụng trúng cây
@@ -77,17 +67,17 @@ public class ShooterZombie extends Monster {
         }
 
         Plant closestPlant = null; float minDist = Constants.RANGE_ZOMBIE_SHOOTER;
-        for(Plant p : gm.plants) {
+        for (Plant p : gm.getPlants()) {
             if (p.isDead()) continue;
-            float dist = (float) Math.hypot((p.x + 32) - (x + 32), (p.y + 32) - (y + 32));
+            float dist = (float) Math.hypot(p.getX() - x, p.getY() - y);
             if (dist <= minDist) { minDist = dist; closestPlant = p; }
         }
 
         if (closestPlant != null) {
             shootTimer++;
             if (shootTimer >= Constants.RATE_ZOMBIE_SHOOTER) {
-                gm.projectiles.add(new ZombieBone(
-                    x + 32, y + 32, closestPlant.x + 32, closestPlant.y + 32, 
+                gm.addProjectile(new ZombieBone(
+                    x + 32, y + 32, closestPlant.getX() + 32, closestPlant.getY() + 32, 
                     Constants.DMG_ZOMBIE_SHOOTER, Constants.SPEED_BONE
                 ));
                 AudioManager.getInstance().playZombieThrowSound();

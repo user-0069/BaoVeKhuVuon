@@ -7,9 +7,6 @@ import com.team.gardendefense.utils.ImageLoader;
 import com.team.gardendefense.view.renderer.Reanim;
 
 import java.awt.*;
-import java.awt.geom.AffineTransform;
-import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -95,19 +92,19 @@ public class ActiveLawnMower {
 
         // Tiêu diệt toàn bộ zombie trên cùng hàng ngang chạm phải xe cắt cỏ
         Rectangle mowerHitbox = new Rectangle((int) x - 15, (int) y - 10, 85, 70);
-        for (Monster z : gm.zombies) {
+        for (Monster z : gm.getZombies()) {
             if (z.isDead()) continue;
-            int zRow = (int) ((z.y + Constants.TILE_SIZE / 2) / Constants.TILE_SIZE);
-            if (zRow == row || Math.abs(z.y - y) < Constants.TILE_SIZE * 0.75f) {
+            int zRow = (int) ((z.getY() + Constants.TILE_SIZE / 2) / Constants.TILE_SIZE);
+            if (zRow == row || Math.abs(z.getY() - y) < Constants.TILE_SIZE * 0.75f) {
                 Rectangle zBounds = z.getBounds();
-                if (zBounds.intersects(mowerHitbox) || (z.x >= x - 35 && z.x <= x + 85)) {
+                if (zBounds.intersects(mowerHitbox) || (z.getX() >= x - 35 && z.getX() <= x + 85)) {
                     // Tiêu diệt zombie ngay lập tức
                     z.takeDamage(99999);
                     com.team.gardendefense.system.AudioManager.getInstance().playMowerKillSound();
                     
                     // Nổ tung các mảnh văng zombie (đỏ, tím)
                     for (int i = 0; i < 12; i++) {
-                        particles.add(new Particle(z.x + 20, z.y + 25,
+                        particles.add(new Particle(z.getX() + 20, z.getY() + 25,
                                 (float) (Math.random() * 6.0 - 3.0), (float) -(Math.random() * 4.0 + 1.5),
                                 (i % 2 == 0) ? new Color(180, 20, 20, 240) : new Color(80, 120, 70, 220),
                                 28, (float) (Math.random() * 6 + 4)));

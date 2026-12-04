@@ -3,7 +3,6 @@ package com.team.gardendefense.model.entity.plant;
 import com.team.gardendefense.controller.GameManager;
 import com.team.gardendefense.model.entity.monster.Monster;
 import com.team.gardendefense.system.AudioManager;
-import com.team.gardendefense.utils.ImageLoader;
 import com.team.gardendefense.utils.Constants;
 import java.awt.Graphics2D;
 
@@ -14,12 +13,14 @@ public class Chomper extends Plant {
     private int chewTimer = 0;
     private final int MAX_CHEW_TIME = 420; // ~7 seconds chewing
 
-    public Chomper(int col, int row, GameManager gameManager) {
-        super(col, row);
-        this.health = Constants.HP_CHOMPER;
-        this.maxHealth = Constants.HP_CHOMPER;
-        this.image = ImageLoader.getImage("src/main/resources/assets/images/Chomper.png");
+    public Chomper(int col, int row) {
+        super(col, row, Constants.HP_CHOMPER, "Chomper.png");
         setAnimation("Chomper.reanim");
+    }
+
+    @Override
+    public int getCost() {
+        return Constants.COST_CHOMPER;
     }
 
     @Override
@@ -27,14 +28,14 @@ public class Chomper extends Plant {
         if (state == 1) { // Biting: lunging forward with mouth opening
             biteTimer++;
             // Nếu con mồi đã chết hoặc bị tiêu diệt trước khi táp, hủy cắn quay về nghỉ
-            if (biteTarget != null && (biteTarget.isDead() || (gm != null && !gm.zombies.contains(biteTarget)))) {
+            if (biteTarget != null && (biteTarget.isDead() || (gm != null && !gm.getZombies().contains(biteTarget)))) {
                 state = 0;
                 biteTarget = null;
                 return;
             }
             // At tick 13 (mouth snaps shut), deal damage and consume target
             if (biteTimer == 13) {
-                if (biteTarget != null && biteTarget.health > 0) {
+                if (biteTarget != null && !biteTarget.isDead()) {
                     biteTarget.takeDamage(1800);
                     AudioManager.getInstance().playChomperBiteSound();
                     state = 2; // Transition to chewing
@@ -69,9 +70,9 @@ public class Chomper extends Plant {
         }
 
         // Idle state: search for closest active zombie in 3x3 range
-        for (Monster zombie : gm.zombies) {
-            if (Math.abs(zombie.x - this.x) <= Constants.TILE_SIZE * Constants.RANGE_CHOMPER && Math.abs(zombie.y - this.y) <= Constants.TILE_SIZE * Constants.RANGE_CHOMPER) {
-                if (zombie.health > 0) {
+        for (Monster zombie : gm.getZombies()) {
+            if (isInRange(zombie, Constants.RANGE_CHOMPER)) {
+                if (!zombie.isDead()) {
                     biteTarget = zombie;
                     state = 1;
                     biteTimer = 0;

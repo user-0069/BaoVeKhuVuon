@@ -1,7 +1,4 @@
 package com.team.gardendefense.model.entity.monster;
-import java.awt.Graphics2D;
-import com.team.gardendefense.utils.ImageLoader;
-import java.awt.Color;
 import java.awt.Rectangle;
 import com.team.gardendefense.utils.Constants;
 import com.team.gardendefense.controller.GameManager;
@@ -14,14 +11,7 @@ public class Zombie extends Monster {
     private int attackTimer = 0;
 
     public Zombie(Waypoint[] wps) {
-        this.waypoints = wps;
-        if (wps != null && wps.length > 0) {
-            this.x = wps[0].col * Constants.TILE_SIZE;
-            this.y = wps[0].row * Constants.TILE_SIZE;
-        } else { this.x = -Constants.TILE_SIZE; this.y = 0; }
-        
-        this.health = Constants.HP_ZOMBIE_RED; this.maxHp = Constants.HP_ZOMBIE_RED;
-        this.image = ImageLoader.getImage("src/main/resources/assets/images/Zombie_full.png");
+        super(wps, Constants.HP_ZOMBIE_RED, "Zombie_full.png");
         setAnimation("Zombie.reanim");
     }
 
@@ -33,7 +23,7 @@ public class Zombie extends Monster {
         }
 
         // Rơi cánh tay khi zombie còn 1 nửa máu
-        if (!armDropped && health <= maxHp / 2) {
+        if (!armDropped && health <= maxHealth / 2) {
             armDropped = true;
             lostArm = true;
             if (gm != null) {
@@ -59,7 +49,7 @@ public class Zombie extends Monster {
         advanceAnimation(speed / baseSpeed);
 
         if (attackTarget != null) {
-            if (attackTarget.isDead() || (gm != null && !gm.plants.contains(attackTarget))) {
+            if (attackTarget.isDead() || (gm != null && !gm.getPlants().contains(attackTarget))) {
                 attackTarget = null;
             } else {
                 attackTimer++;

@@ -5,7 +5,6 @@ import com.team.gardendefense.model.entity.coin.CoinType;
 import com.team.gardendefense.utils.Constants;
 import com.team.gardendefense.utils.ImageLoader;
 
-import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Image;
@@ -25,12 +24,15 @@ public class Marigold extends Plant {
     private Image headImg;
 
     public Marigold(int col, int row) {
-        super(col, row);
-        this.health = 5;
-        this.maxHealth = 5;
+        super(col, row, Constants.HP_MARIGOLD, null);
         this.petalsImg = ImageLoader.getImage("src/main/resources/assets/reanim/Marigold_petals.png");
         this.headImg = ImageLoader.getImage("src/main/resources/assets/reanim/Marigold_head.png");
         setAnimation("Marigold.reanim");
+    }
+
+    @Override
+    public int getCost() {
+        return Constants.COST_MARIGOLD;
     }
 
     @Override

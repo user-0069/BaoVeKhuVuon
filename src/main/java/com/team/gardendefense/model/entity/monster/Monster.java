@@ -1,5 +1,6 @@
 package com.team.gardendefense.model.entity.monster;
 import java.awt.Graphics2D;
+import java.util.List;
 import java.awt.Rectangle;
 import java.awt.Image;
 import java.awt.AlphaComposite;
@@ -13,32 +14,68 @@ import com.team.gardendefense.utils.Constants;
 import com.team.gardendefense.view.renderer.Reanim;
 
 public abstract class Monster {
-    public float x, y;
-    public int health;
-    public int maxHp = Constants.HP_ZOMBIE_RED;
-    public Plant attackTarget = null;
-    public Waypoint[] waypoints;
-    public int wpIdx = 1; // Mặc định điểm xuất phát là index 0, nên hướng tới index 1
-    
-    public boolean facingRight = false;
-    public boolean isMiniBoss = false;
-    public int freezeTimer = 0;
-    public boolean completelyFrozen = false;
+    public static final int MAX_DEATH_TIMER = 80; // khoảng 1,3 giây mờ dần khi chết
 
-    // Trạng thái đứt lìa cánh tay và rụng đầu, mờ dần khi chết
-    public boolean armDropped = false;
-    public boolean lostArm = false;
-    public boolean headDropped = false;
-    public boolean lostHead = false;
-    public boolean dying = false;
-    public int deathTimer = 80;
-    public static final int MAX_DEATH_TIMER = 80; // ~1.33 giây tan biến dần
-    public float deathAlpha = 1.0f;
-    public boolean deadFinished = false;
-    public boolean rewardGranted = false;
+    protected float x, y;
+    protected int health;
+    protected int maxHealth;
+    protected Plant attackTarget = null;
+    protected Waypoint[] waypoints;
+    protected int waypointIndex = 1; // đứng ở điểm 0, đi tới điểm 1
+    protected Image image;
 
+    protected boolean facingRight = false;
+    protected boolean isMiniBoss = false;
+    protected int freezeTimer = 0;
+    protected boolean completelyFrozen = false;
+
+    // Trạng thái rơi tay, rơi đầu và mờ dần khi chết
+    protected boolean armDropped = false;
+    protected boolean lostArm = false;
+    protected boolean headDropped = false;
+    protected boolean lostHead = false;
+    protected boolean dying = false;
+    protected int deathTimer = MAX_DEATH_TIMER;
+    protected float deathAlpha = 1.0f;
+    protected boolean deadFinished = false;
+    protected boolean rewardGranted = false;
+
+    public Monster(Waypoint[] waypoints, int maxHealth, String imageName) {
+        this.waypoints = waypoints;
+        if (waypoints != null && waypoints.length > 0) {
+            this.x = waypoints[0].col * Constants.TILE_SIZE;
+            this.y = waypoints[0].row * Constants.TILE_SIZE;
+        } else {
+            this.x = -Constants.TILE_SIZE;
+            this.y = 0;
+        }
+        this.maxHealth = maxHealth;
+        this.health = maxHealth;
+        this.image = ImageLoader.getImage("src/main/resources/assets/images/" + imageName);
+    }
+
+    // Mỗi loại zombie tự quyết định cách di chuyển và tấn công (đa hình)
     public abstract void update(GameManager gm);
-    public Image image;
+
+    public float getX() { return x; }
+    public float getY() { return y; }
+    public int getHealth() { return health; }
+    public int getMaxHealth() { return maxHealth; }
+    public boolean isMiniBoss() { return isMiniBoss; }
+    public boolean isDying() { return dying; }
+    public boolean isFacingRight() { return facingRight; }
+    public Plant getAttackTarget() { return attackTarget; }
+
+    public void setAttackTarget(Plant target) {
+        this.attackTarget = target;
+    }
+
+    /** Đẩy zombie lùi lại (dùng khi bị xe cắt cỏ hoặc hiệu ứng hất văng). */
+    public void moveBy(float dx, float dy) {
+        this.x += dx;
+        this.y += dy;
+    }
+
     protected Reanim animation;
     protected double animationTicks;
 
@@ -152,7 +189,7 @@ public abstract class Monster {
 
             if (!rewardGranted && gm != null) {
                 rewardGranted = true;
-                gm.sun += Constants.ZOMBIE_KILL_REWARD;
+                gm.addSun(Constants.ZOMBIE_KILL_REWARD);
                 CoinType drop = LootTable.rollDrop(isMiniBoss, false);
                 if (drop != null) {
                     gm.spawnCoin(x + 20, y + 20, drop);
@@ -168,6 +205,35 @@ public abstract class Monster {
         }
     }
     public abstract Rectangle getBounds();
+
+    /** Zombie đã đi hết đường hoặc ra khỏi bản đồ thì người chơi thua. */
+    public boolean hasReachedEnd(int mapWidth, int mapHeight) {
+        if (x >= mapWidth || y >= mapHeight) {
+            return true;
+        }
+        if (waypoints != null && waypoints.length > 0 && waypointIndex >= waypoints.length) {
+            Waypoint last = waypoints[waypoints.length - 1];
+            float endX = last.col * Constants.TILE_SIZE;
+            return x > endX + 25;
+        }
+        return false;
+    }
+
+    /** Bỏ mục tiêu đã chết, rồi tìm cây đang chạm vào để cắn. */
+    public void chooseAttackTarget(List<Plant> plants) {
+        if (attackTarget != null && (attackTarget.isDead() || !plants.contains(attackTarget))) {
+            attackTarget = null;
+        }
+        if (attackTarget != null) {
+            return;
+        }
+        for (Plant plant : plants) {
+            if (!plant.isDead() && getBounds().intersects(plant.getBounds())) {
+                attackTarget = plant;
+                return;
+            }
+        }
+    }
 
     public void applyFreeze() {
         applyFreeze(Constants.FREEZE_DURATION, false);
@@ -185,14 +251,14 @@ public abstract class Monster {
     }
 
     public void moveAlongWaypoints(float currentSpeed) {
-        if (waypoints == null || wpIdx >= waypoints.length) { 
+        if (waypoints == null || waypointIndex >= waypoints.length) { 
             x += currentSpeed; 
             facingRight = true;
             return; 
         }
         
-        float targetX = waypoints[wpIdx].col * Constants.TILE_SIZE;
-        float targetY = waypoints[wpIdx].row * Constants.TILE_SIZE;
+        float targetX = waypoints[waypointIndex].col * Constants.TILE_SIZE;
+        float targetY = waypoints[waypointIndex].row * Constants.TILE_SIZE;
         float dx = targetX - x; float dy = targetY - y;
         
         if (dx > 0) facingRight = true;
@@ -201,7 +267,7 @@ public abstract class Monster {
         float dist = (float)Math.hypot(dx, dy);
         
         if (dist <= currentSpeed) {
-            x = targetX; y = targetY; wpIdx++; 
+            x = targetX; y = targetY; waypointIndex++; 
         } else {
             x += (dx / dist) * currentSpeed; y += (dy / dist) * currentSpeed;
         }

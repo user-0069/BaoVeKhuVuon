@@ -1,28 +1,60 @@
 package com.team.gardendefense.model.entity.plant;
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.Image;
 import com.team.gardendefense.utils.ImageLoader;
 import com.team.gardendefense.utils.Constants;
 import com.team.gardendefense.controller.GameManager;
+import com.team.gardendefense.model.entity.monster.Monster;
 import com.team.gardendefense.view.renderer.Reanim;
 
 public abstract class Plant {
-    public int x, y;
-    public int health;
-    public int maxHealth;
-    public Image image;
-    public int direction = 1; // 0=Up, 1=Right, 2=Down, 3=Left
+    public static final int DIR_UP = 0;
+    public static final int DIR_RIGHT = 1;
+    public static final int DIR_DOWN = 2;
+    public static final int DIR_LEFT = 3;
+
+    protected int x, y;
+    protected int health;
+    protected int maxHealth;
+    protected Image image;
+    protected int direction = DIR_RIGHT;
     protected Reanim animation;
     protected double animationTicks;
     protected int actionTicksRemaining;
     protected int actionDuration;
 
-    public Plant(int col, int row) {
+    public Plant(int col, int row, int maxHealth, String imageName) {
         this.x = col * Constants.TILE_SIZE;
         this.y = row * Constants.TILE_SIZE;
+        this.maxHealth = maxHealth;
+        this.health = maxHealth;
+        if (imageName != null) {
+            this.image = ImageLoader.getImage("src/main/resources/assets/images/" + imageName);
+        }
     }
+
+    // Mỗi loại cây tự quyết định mình làm gì trong một khung hình (đa hình)
     public abstract void update(GameManager gm);
+
+    // Mỗi loại cây tự trả về giá của mình
+    public abstract int getCost();
+
+    public int getX() { return x; }
+    public int getY() { return y; }
+    public int getHealth() { return health; }
+    public int getMaxHealth() { return maxHealth; }
+    public int getDirection() { return direction; }
+
+    public void setDirection(int direction) {
+        if (direction >= DIR_UP && direction <= DIR_LEFT) {
+            this.direction = direction;
+        }
+    }
+
+    public int getCol() { return x / Constants.TILE_SIZE; }
+    public int getRow() { return y / Constants.TILE_SIZE; }
     public void advanceAnimation() {
         animationTicks++;
         if (actionTicksRemaining > 0) actionTicksRemaining--;
@@ -138,21 +170,23 @@ public abstract class Plant {
         }
     }
     
+    /** Kiểm tra zombie có nằm trong vùng vuông bán kính rangeInTiles ô quanh cây không. */
+    protected boolean isInRange(Monster zombie, float rangeInTiles) {
+        float limit = Constants.TILE_SIZE * rangeInTiles;
+        return Math.abs(zombie.getX() - x) <= limit && Math.abs(zombie.getY() - y) <= limit;
+    }
+
+    /** Vẽ thanh máu phía trên cây khi cây đã bị mất máu. */
+    public void drawHealthBar(Graphics2D g) {
+        if (health < maxHealth) {
+            g.setColor(Color.GREEN);
+            g.fillRect(x + 10, y - 5, (Constants.TILE_SIZE - 20) * health / maxHealth, 4);
+        }
+    }
+
     public void takeDamage(int amount) { health -= amount; }
     public boolean isDead() { return health <= 0; }
     public Rectangle getBounds() { return new Rectangle(x, y, Constants.TILE_SIZE, Constants.TILE_SIZE); }
-
-    public int getCost() {
-        if (this instanceof Sunflower) return Constants.COST_SUNFLOWER;
-        if (this instanceof Peashooter) return Constants.COST_PEASHOOTER;
-        if (this instanceof SniperPlant) return Constants.COST_SNIPER;
-        if (this instanceof WallNut) return Constants.COST_WALLNUT;
-        if (this instanceof SnowPea) return Constants.COST_SNOWPEA;
-        if (this instanceof CherryBomb) return Constants.COST_CHERRYBOMB;
-        if (this instanceof Chomper) return Constants.COST_CHOMPER;
-        if (this instanceof Marigold) return Constants.COST_MARIGOLD;
-        return 100;
-    }
 
     public int getRefundAmount(boolean isGoldenShovel) {
         if (!isGoldenShovel) return 0;
