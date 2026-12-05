@@ -1390,7 +1390,7 @@ public class GameManager {
 
         // Vẽ xẻng bay theo con trỏ chuột khi đang cầm xẻng đào cây
         if (shovelSelected) {
-            boolean isGolden = WalletManager.getInstance().getData().hasGoldenShovel;
+            boolean isGolden = WalletManager.getInstance().getData().goldenShovelCount > 0;
             int sx = mouseX - 18;
             int sy = mouseY - 32;
             if (isGolden) {
