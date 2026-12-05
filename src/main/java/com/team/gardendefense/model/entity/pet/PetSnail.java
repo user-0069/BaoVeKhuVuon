@@ -4,10 +4,13 @@ import com.team.gardendefense.controller.GameManager;
 import com.team.gardendefense.model.entity.coin.Coin;
 import com.team.gardendefense.utils.ImageLoader;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.Rectangle;
+import java.awt.RenderingHints;
 
 /**
  * Linh vật hỗ trợ: Ốc sên Stinky (Pet)
@@ -149,7 +152,7 @@ public class PetSnail implements IAutoCollector {
 
     public void draw(Graphics2D g, int mouseX, int mouseY) {
         Graphics2D g2 = (Graphics2D) g.create();
-        g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
         int drawX = (int) x;
         int drawY = (int) y;
@@ -165,7 +168,7 @@ public class PetSnail implements IAutoCollector {
             g2.fillOval(drawX - glowPad, drawY - glowPad, width + glowPad * 2, height + glowPad * 2);
 
             g2.setColor(new Color(255, 230, 80, (int) (130 + 35 * pulse)));
-            g2.setStroke(new java.awt.BasicStroke(1.8f));
+            g2.setStroke(new BasicStroke(1.8f));
             g2.drawOval(drawX - glowPad, drawY - glowPad, width + glowPad * 2, height + glowPad * 2);
 
             // Tia chớp tốc độ đồ họa phía sau (Polygon tia sét sắc nét)
@@ -181,7 +184,7 @@ public class PetSnail implements IAutoCollector {
             int secs = totalSec % 60;
             String timerStr = String.format("SPEED %d:%02d", mins, secs);
 
-            g2.setFont(new java.awt.Font("Arial", java.awt.Font.BOLD, 10));
+            g2.setFont(new Font("Arial", Font.BOLD, 10));
             int tw = g2.getFontMetrics().stringWidth(timerStr);
             int tx = drawX + (width - tw) / 2;
             int ty = drawY - 8;
@@ -216,11 +219,11 @@ public class PetSnail implements IAutoCollector {
         // Khung viền và bong bóng gợi ý khi rê chuột vào Pet
         if (hover) {
             g2.setColor(new Color(255, 235, 120, 200));
-            g2.setStroke(new java.awt.BasicStroke(1.5f));
+            g2.setStroke(new BasicStroke(1.5f));
             g2.drawRoundRect(drawX - 2, drawY - 2, width + 4, height + 4, 8, 8);
 
             String tip = "Cho ăn Kẹo [Phím 2]";
-            g2.setFont(new java.awt.Font("Arial", java.awt.Font.BOLD, 11));
+            g2.setFont(new Font("Arial", Font.BOLD, 11));
             int tw = g2.getFontMetrics().stringWidth(tip);
             int bx = drawX + (width - tw) / 2;
             int by = isBoosted() ? drawY - 28 : drawY - 10;

@@ -83,7 +83,7 @@ public class Coin {
             lifeTimer++;
 
             // Kiểm tra chuột Hover qua để nhặt tự động
-            if (isHovered(gm.mouseX, gm.mouseY)) {
+            if (isHovered(gm.getMouseX(), gm.getMouseY())) {
                 collect(gm);
             }
 

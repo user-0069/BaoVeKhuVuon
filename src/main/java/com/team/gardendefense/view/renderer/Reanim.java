@@ -2,36 +2,40 @@ package com.team.gardendefense.view.renderer;
 
 import com.team.gardendefense.utils.Constants;
 import com.team.gardendefense.utils.ImageLoader;
+import com.team.gardendefense.utils.ResourceLoader;
+
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
+import org.xml.sax.InputSource;
+
 import java.awt.AlphaComposite;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.geom.AffineTransform;
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.logging.Logger;
+
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
-import org.w3c.dom.Element;
-import org.w3c.dom.Node;
-import org.w3c.dom.NodeList;
-import org.xml.sax.InputSource;
 
 /** Đọc file .reanim (hoạt ảnh ghép từng bộ phận) và vẽ cây/zombie theo từng khung hình. */
 public final class Reanim {
     private static final Logger LOGGER = Logger.getLogger(Reanim.class.getName());
     private static final Map<String, Reanim> CACHE = new HashMap<>();
     private static final Map<String, Image> PART_IMAGES = new HashMap<>();
+    private static final String REANIM_FOLDER = "/assets/reanim/";
     private static Map<String, String> imageNames;
 
     private final List<Track> tracks = new ArrayList<>();
@@ -39,53 +43,11 @@ public final class Reanim {
     private final int fps;
     private final int frameCount;
 
-    public static String resolveRoot() {
-        String[] candidates = {
-            "src/main/resources/assets/reanim/",
-            "BaoVeKhuVuon/src/main/resources/assets/reanim/",
-            "../src/main/resources/assets/reanim/",
-            "target/classes/assets/reanim/",
-            "BaoVeKhuVuon/target/classes/assets/reanim/",
-            "../target/classes/assets/reanim/"
-        };
-        for (String c : candidates) {
-            File dir = new File(c);
-            if (dir.exists() && dir.isDirectory()) {
-                return c.endsWith("/") ? c : c + "/";
-            }
-        }
-        return "src/main/resources/assets/reanim/";
-    }
-
     private Reanim(String fileName) throws Exception {
         String xml = null;
-        String root = resolveRoot();
-        File source = new File(root + fileName);
-        if (source.isFile()) {
-            xml = Files.readString(source.toPath(), StandardCharsets.UTF_8);
-        } else {
-            InputStream stream = Reanim.class.getResourceAsStream("/assets/reanim/" + fileName);
-            if (stream == null && Thread.currentThread().getContextClassLoader() != null) {
-                stream = Thread.currentThread().getContextClassLoader().getResourceAsStream("assets/reanim/" + fileName);
-            }
+        try (InputStream stream = ResourceLoader.open(REANIM_FOLDER + fileName)) {
             if (stream != null) {
-                try (InputStream s = stream) {
-                    xml = new String(s.readAllBytes(), StandardCharsets.UTF_8);
-                }
-            } else {
-                String[] candidates = {
-                    "src/main/resources/assets/reanim/" + fileName,
-                    "BaoVeKhuVuon/src/main/resources/assets/reanim/" + fileName,
-                    "../src/main/resources/assets/reanim/" + fileName,
-                    "target/classes/assets/reanim/" + fileName
-                };
-                for (String c : candidates) {
-                    File cf = new File(c);
-                    if (cf.isFile()) {
-                        xml = Files.readString(cf.toPath(), StandardCharsets.UTF_8);
-                        break;
-                    }
-                }
+                xml = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
             }
         }
 
@@ -147,7 +109,7 @@ public final class Reanim {
             CACHE.put(fileName, animation);
             return animation;
         } catch (Exception e) {
-            LOGGER.warning("Could not load " + fileName + ": " + e.getMessage());
+            LOGGER.warning("Không đọc được hoạt ảnh " + fileName + ": " + e.getMessage());
             CACHE.put(fileName, null);
             return null;
         }
@@ -389,54 +351,35 @@ public final class Reanim {
         if (imageNames != null && !imageNames.isEmpty()) return;
         imageNames = new HashMap<>();
 
-        // 1. Thử nạp từ file_list.txt trong tài nguyên classpath
-        try (InputStream stream = Reanim.class.getResourceAsStream("/assets/reanim/file_list.txt")) {
+        // Ưu tiên đọc danh sách ảnh trong file_list.txt (dùng được cả khi chạy từ .jar)
+        try (InputStream stream = ResourceLoader.open(REANIM_FOLDER + "file_list.txt")) {
             if (stream != null) {
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        line = line.trim();
-                        if (line.isEmpty()) continue;
-                        String base = line.toLowerCase(Locale.ROOT).endsWith(".png") ? line.substring(0, line.length() - 4) : line;
-                        imageNames.put(normalize(base), line);
+                BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    line = line.trim();
+                    if (!line.isEmpty()) {
+                        imageNames.put(normalize(removePngExtension(line)), line);
                     }
                 }
-                if (!imageNames.isEmpty()) return;
             }
-        } catch (Exception ignored) {}
-
-        // 2. Thử nạp từ file_list.txt trên hệ thống tệp
-        String[] listCandidates = {
-            "src/main/resources/assets/reanim/file_list.txt",
-            "BaoVeKhuVuon/src/main/resources/assets/reanim/file_list.txt",
-            "../src/main/resources/assets/reanim/file_list.txt",
-            "target/classes/assets/reanim/file_list.txt"
-        };
-        for (String lc : listCandidates) {
-            File f = new File(lc);
-            if (f.isFile()) {
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        line = line.trim();
-                        if (line.isEmpty()) continue;
-                        String base = line.toLowerCase(Locale.ROOT).endsWith(".png") ? line.substring(0, line.length() - 4) : line;
-                        imageNames.put(normalize(base), line);
-                    }
-                } catch (Exception ignored) {}
-                if (!imageNames.isEmpty()) return;
-            }
+        } catch (IOException e) {
+            imageNames.clear();
         }
+        if (!imageNames.isEmpty()) return;
 
-        // 3. Fallback quét thư mục thực tế
-        String root = resolveRoot();
-        File[] files = new File(root).listFiles((folder, name) -> name.toLowerCase(Locale.ROOT).endsWith(".png"));
+        // Không có file_list.txt thì quét thẳng thư mục ảnh
+        File folder = ResourceLoader.findFolder("assets/reanim");
+        File[] files = folder == null ? null : folder.listFiles((dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".png"));
         if (files != null) {
             for (File file : files) {
-                String name = file.getName();
-                imageNames.put(normalize(name.substring(0, name.length() - 4)), name);
+                imageNames.put(normalize(removePngExtension(file.getName())), file.getName());
             }
         }
+    }
+
+    private static String removePngExtension(String name) {
+        return name.toLowerCase(Locale.ROOT).endsWith(".png") ? name.substring(0, name.length() - 4) : name;
     }
 
     private static synchronized Image partImage(String key) {
@@ -450,10 +393,7 @@ public final class Reanim {
         Image image = null;
         if (fileName != null) {
             // Nạp thông qua ImageLoader (hỗ trợ cả classpath /assets/reanim/ và đường dẫn tệp)
-            image = ImageLoader.getImage("/assets/reanim/" + fileName);
-            if (image == null) {
-                image = ImageLoader.getImage(resolveRoot() + fileName);
-            }
+            image = ImageLoader.getImage(REANIM_FOLDER + fileName);
         }
 
         // Dự phòng: nạp trực tiếp theo tên gốc hoặc chữ thường
@@ -463,9 +403,7 @@ public final class Reanim {
                 clean.toLowerCase(Locale.ROOT) + ".png"
             };
             for (String g : guesses) {
-                image = ImageLoader.getImage("/assets/reanim/" + g);
-                if (image != null) break;
-                image = ImageLoader.getImage(resolveRoot() + g);
+                image = ImageLoader.getImage(REANIM_FOLDER + g);
                 if (image != null) break;
             }
         }

@@ -1,51 +1,60 @@
 package com.team.gardendefense.controller;
 
-import java.util.ArrayList;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Set;
-import java.util.TreeSet;
-import java.util.logging.Logger;
-import java.io.File;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.FileInputStream;
-import java.nio.charset.StandardCharsets;
-import java.awt.Graphics2D;
-import java.awt.Color;
-import java.awt.Font;
-import java.awt.Rectangle;
-import java.awt.BasicStroke;
-import java.awt.Image;
-import com.google.gson.Gson;
-import com.team.gardendefense.model.entity.plant.*;
-import com.team.gardendefense.view.ui.PlantCard;
-import com.team.gardendefense.model.entity.monster.*;
-import com.team.gardendefense.model.entity.projectile.*;
+import com.team.gardendefense.editor.LevelEditor;
 import com.team.gardendefense.model.entity.coin.Coin;
 import com.team.gardendefense.model.entity.coin.CoinType;
-import com.team.gardendefense.model.entity.pet.PetSnail;
+import com.team.gardendefense.model.entity.monster.*;
 import com.team.gardendefense.model.entity.mower.ActiveLawnMower;
+import com.team.gardendefense.model.entity.pet.PetSnail;
+import com.team.gardendefense.model.entity.plant.*;
+import com.team.gardendefense.model.entity.projectile.*;
+import com.team.gardendefense.model.level.LevelData;
+import com.team.gardendefense.model.level.LevelDataValidator;
+import com.team.gardendefense.model.level.Waypoint;
+import com.team.gardendefense.model.map.Grid;
 import com.team.gardendefense.system.AudioManager;
 import com.team.gardendefense.system.FloatingText;
 import com.team.gardendefense.system.ShopItem;
 import com.team.gardendefense.system.WalletManager;
-import com.team.gardendefense.view.ui.PauseDialog;
-import com.team.gardendefense.view.ui.ShopScreen;
-import com.team.gardendefense.view.ui.WalletDisplay;
-import com.team.gardendefense.view.renderer.Reanim;
-import com.team.gardendefense.model.map.Grid;
-import com.team.gardendefense.model.level.LevelData;
-import com.team.gardendefense.model.level.LevelDataValidator;
-import com.team.gardendefense.model.level.Waypoint;
 import com.team.gardendefense.utils.Constants;
 import com.team.gardendefense.utils.ImageLoader;
+import com.team.gardendefense.utils.ResourceLoader;
 import com.team.gardendefense.view.renderer.GamePanel;
-import java.awt.RenderingHints;
-import java.awt.GradientPaint;
-import java.awt.Shape;
+import com.team.gardendefense.view.renderer.Reanim;
+import com.team.gardendefense.view.ui.PauseDialog;
+import com.team.gardendefense.view.ui.PlantCard;
+import com.team.gardendefense.view.ui.ShopScreen;
+import com.team.gardendefense.view.ui.WalletDisplay;
+
+import com.google.gson.Gson;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Font;
 import java.awt.FontMetrics;
+import java.awt.GradientPaint;
+import java.awt.Graphics2D;
+import java.awt.Image;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.Shape;
+import java.awt.event.KeyEvent;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.logging.Logger;
+
+import javax.swing.SwingUtilities;
 
 public class GameManager {
     private static final Logger LOGGER = Logger.getLogger(GameManager.class.getName());
@@ -53,17 +62,17 @@ public class GameManager {
     private int coinBankTargetY = 28;
 
     public enum GameState { MENU, LEVEL_SELECT, INSTRUCTIONS, PLAYING, PAUSED, GAMEOVER, GAMEWON, SHOP }
-    public GameState state = GameState.MENU;
+    private GameState state = GameState.MENU;
     private GameState shopReturnState = GameState.MENU;
 
-    public Grid grid;
+    private Grid grid;
     private final List<Plant> plants = new CopyOnWriteArrayList<>();
     private final List<Monster> zombies = new CopyOnWriteArrayList<>();
     private final List<Projectile> projectiles = new CopyOnWriteArrayList<>();
     private final List<Coin> coins = new CopyOnWriteArrayList<>();
     private PetSnail petSnail = null;
-    public ShopScreen shopScreen;
-    public PauseDialog pauseDialog;
+    private ShopScreen shopScreen;
+    private PauseDialog pauseDialog;
     private Image mainMenuBackgroundImg;
     private Image mainMenuTitleImg;
     private Image levelFrameImg;
@@ -81,11 +90,11 @@ public class GameManager {
     private int sun = 50; 
     private int passiveSunTimer = 0;
     
-    public int mouseX = 0, mouseY = 0;
-    public int hoverCol = -1, hoverRow = -1;
+    private int mouseX = 0, mouseY = 0;
+    private int hoverCol = -1, hoverRow = -1;
 
     // Dữ liệu Level & Wave
-    public int currentLevelId = 1;
+    private int currentLevelId = 1;
     private LevelData currentLevel;
     private WaveManager waveManager;
     private GamePanel panel;
@@ -135,24 +144,24 @@ public class GameManager {
         public int rows;
         public Rectangle cardRect;
     }
-    public List<LevelPreview> availableLevels = new ArrayList<>();
+    private List<LevelPreview> availableLevels = new ArrayList<>();
     // Trạng thái cuộn cho mục chọn Level
-    public int levelScrollOffset = 0;
-    public int maxLevelScroll = 0;
+    private int levelScrollOffset = 0;
+    private int maxLevelScroll = 0;
     private int levelSelectViewY = 120;
     private int levelSelectViewH = 400;
 
-    public List<PlantCard> uiCards = new ArrayList<>();
-    public PlantType selectedPlant = null; // null = chưa chọn cây nào
+    private List<PlantCard> uiCards = new ArrayList<>();
+    private PlantType selectedPlant = null; // null = chưa chọn cây nào
 
     // Các thành phần điều hướng thanh thẻ bài thực vật
-    public Rectangle btnCardLeft = new Rectangle(0, 0, 22, 40);
-    public Rectangle btnCardRight = new Rectangle(0, 0, 22, 40);
-    public int cardScrollOffset = 0;
-    public boolean needsCardScroll = false;
-    public int maxCardScroll = 0;
-    public int cardViewX = 110;
-    public int cardViewW = 400;
+    private Rectangle btnCardLeft = new Rectangle(0, 0, 22, 40);
+    private Rectangle btnCardRight = new Rectangle(0, 0, 22, 40);
+    private int cardScrollOffset = 0;
+    private boolean needsCardScroll = false;
+    private int maxCardScroll = 0;
+    private int cardViewX = 110;
+    private int cardViewW = 400;
 
     // ===== Các hàm cho phép đối tượng khác tương tác với trận đấu =====
 
@@ -196,7 +205,7 @@ public class GameManager {
     }
 
     public void handleKeyPress(int keyCode) {
-        if (keyCode == java.awt.event.KeyEvent.VK_ESCAPE || keyCode == java.awt.event.KeyEvent.VK_P) {
+        if (keyCode == KeyEvent.VK_ESCAPE || keyCode == KeyEvent.VK_P) {
             if (state == GameState.PLAYING) {
                 AudioManager.getInstance().playBuySound();
                 state = GameState.PAUSED;
@@ -209,50 +218,50 @@ public class GameManager {
         }
     }
 
-    private com.team.gardendefense.editor.LevelEditor levelEditorWindow;
+    private LevelEditor levelEditorWindow;
 
     public void openLevelEditor() {
-        javax.swing.SwingUtilities.invokeLater(() -> {
+        SwingUtilities.invokeLater(() -> {
             if (levelEditorWindow != null && levelEditorWindow.isDisplayable()) {
                 levelEditorWindow.toFront();
                 levelEditorWindow.requestFocus();
                 return;
             }
-            levelEditorWindow = new com.team.gardendefense.editor.LevelEditor();
+            levelEditorWindow = new LevelEditor();
             levelEditorWindow.setVisible(true);
         });
     }
 
     // Các Nút bấm chung
-    public Rectangle btnPlay = new Rectangle(412, 190, 200, 48);
-    public Rectangle btnLevelSelect = new Rectangle(412, 250, 200, 48);
-    public Rectangle btnShop = new Rectangle(412, 310, 200, 48);
-    public Rectangle btnInstr = new Rectangle(412, 370, 200, 48);
-    public Rectangle btnExit = new Rectangle(412, 430, 200, 48);
+    private Rectangle btnPlay = new Rectangle(412, 190, 200, 48);
+    private Rectangle btnLevelSelect = new Rectangle(412, 250, 200, 48);
+    private Rectangle btnShop = new Rectangle(412, 310, 200, 48);
+    private Rectangle btnInstr = new Rectangle(412, 370, 200, 48);
+    private Rectangle btnExit = new Rectangle(412, 430, 200, 48);
 
-    public Rectangle btnBack = new Rectangle(412, 660, 200, 50);
+    private Rectangle btnBack = new Rectangle(412, 660, 200, 50);
 
-    public Rectangle btnNextLevel = new Rectangle(412, 440, 220, 50);
-    public Rectangle btnRestart = new Rectangle(412, 505, 220, 50);
-    public Rectangle btnLevelSelectGW = new Rectangle(412, 570, 220, 50);
-    public Rectangle btnExitGO = new Rectangle(412, 635, 220, 50);
+    private Rectangle btnNextLevel = new Rectangle(412, 440, 220, 50);
+    private Rectangle btnRestart = new Rectangle(412, 505, 220, 50);
+    private Rectangle btnLevelSelectGW = new Rectangle(412, 570, 220, 50);
+    private Rectangle btnExitGO = new Rectangle(412, 635, 220, 50);
 
-    public Rectangle btnInGameMenu = new Rectangle(0, 0, 88, 32);
-    public Rectangle btnInGameShop = new Rectangle(0, 0, 120, 24);
-    public Rectangle btnIceShroom = new Rectangle(0, 0, 52, 52);
-    public Rectangle btnChocolate = new Rectangle(0, 0, 52, 52);
-    public Rectangle btnShovel = new Rectangle(0, 0, 52, 52);
-    public boolean shovelSelected = false;
-    public Image shovelImg;
-    public Image shovelBankImg;
-    public Rectangle btnLawnMower = new Rectangle(0, 0, 50, 52);
-    public boolean mowerTargeting = false;
-    public Image mowerIconImg;
-    public List<ActiveLawnMower> activeMowers = new CopyOnWriteArrayList<>();
-    public List<ZombieSpawnAlert> spawnAlerts = new CopyOnWriteArrayList<>();
-    public List<ZombieLimb> zombieLimbs = new CopyOnWriteArrayList<>();
-    public int iceShroomDuration = 0; // Đếm lùi 300 ticks (5 giây)
-    public float iceShroomWaveRadius = 0;
+    private Rectangle btnInGameMenu = new Rectangle(0, 0, 88, 32);
+    private Rectangle btnInGameShop = new Rectangle(0, 0, 120, 24);
+    private Rectangle btnIceShroom = new Rectangle(0, 0, 52, 52);
+    private Rectangle btnChocolate = new Rectangle(0, 0, 52, 52);
+    private Rectangle btnShovel = new Rectangle(0, 0, 52, 52);
+    private boolean shovelSelected = false;
+    private Image shovelImg;
+    private Image shovelBankImg;
+    private Rectangle btnLawnMower = new Rectangle(0, 0, 50, 52);
+    private boolean mowerTargeting = false;
+    private Image mowerIconImg;
+    private List<ActiveLawnMower> activeMowers = new CopyOnWriteArrayList<>();
+    private List<ZombieSpawnAlert> spawnAlerts = new CopyOnWriteArrayList<>();
+    private List<ZombieLimb> zombieLimbs = new CopyOnWriteArrayList<>();
+    private int iceShroomDuration = 0; // Đếm lùi 300 ticks (5 giây)
+    private float iceShroomWaveRadius = 0;
 
     // Cooldown đếm lùi cho 4 kỹ năng chủ động mua từ Shop:
     public static final int CD_ICE_SHROOM = 20 * 60;     // 20 giây (1200 frames)
@@ -260,20 +269,20 @@ public class GameManager {
     public static final int CD_SHOVEL = (int)(2.5 * 60); // 2.5 giây giữa các lượt đào cây (150 frames)
     public static final int CD_LAWN_MOWER = 30 * 60;     // 30 giây (1800 frames)
 
-    public int iceShroomCooldown = 0;
-    public int chocolateCooldown = 0;
-    public int shovelCooldown = 0;
-    public int lawnMowerCooldown = 0;
+    private int iceShroomCooldown = 0;
+    private int chocolateCooldown = 0;
+    private int shovelCooldown = 0;
+    private int lawnMowerCooldown = 0;
 
-    public Image chocolateIconImg;
-    public Image iceShroomIconImg;
-    public Image scrollLeftImg;
-    public Image scrollLeftHlImg;
-    public Image scrollLeftDisImg;
-    public Image scrollRightImg;
-    public Image scrollRightHlImg;
-    public Image scrollRightDisImg;
-    public Image btnBackPvzImg;
+    private Image chocolateIconImg;
+    private Image iceShroomIconImg;
+    private Image scrollLeftImg;
+    private Image scrollLeftHlImg;
+    private Image scrollLeftDisImg;
+    private Image scrollRightImg;
+    private Image scrollRightHlImg;
+    private Image scrollRightDisImg;
+    private Image btnBackPvzImg;
 
     public void spawnZombieLimb(ZombieLimb limb) {
         if (limb != null) {
@@ -338,26 +347,11 @@ public class GameManager {
         availableLevels.clear();
         Set<Integer> foundIds = new TreeSet<>();
 
-        String[] candidateDirs = {
-            "src/main/resources/data",
-            "BaoVeKhuVuon/src/main/resources/data",
-            "target/classes/data",
-            "BaoVeKhuVuon/target/classes/data",
-            "../src/main/resources/data",
-            "../BaoVeKhuVuon/src/main/resources/data"
-        };
-        for (String cDir : candidateDirs) {
-            File dir = new File(cDir);
-            if (dir.exists() && dir.isDirectory()) {
-                File[] files = dir.listFiles((d, name) -> name.matches("level_\\d+\\.json"));
-                if (files != null) {
-                    for (File f : files) {
-                        try {
-                            String num = f.getName().replaceAll("[^0-9]", "");
-                            foundIds.add(Integer.parseInt(num));
-                        } catch (Exception ignored) {}
-                    }
-                }
+        File dataFolder = ResourceLoader.findFolder("data");
+        File[] files = dataFolder == null ? null : dataFolder.listFiles((dir, name) -> name.matches("level_\\d+\\.json"));
+        if (files != null) {
+            for (File f : files) {
+                foundIds.add(Integer.parseInt(f.getName().replaceAll("[^0-9]", "")));
             }
         }
 
@@ -383,6 +377,30 @@ public class GameManager {
         }
     }
 
+    public void goToMainMenu() {
+        state = GameState.MENU;
+        if (panel != null) panel.resizeForLevel(Constants.COLS, Constants.ROWS);
+    }
+
+    public void resumeGame() {
+        state = GameState.PLAYING;
+    }
+
+    public GameState getState() {
+        return state;
+    }
+
+    /** Cập nhật vị trí chuột và ô bản đồ đang được trỏ vào. */
+    public void setMousePosition(int x, int y) {
+        mouseX = x;
+        mouseY = y;
+        hoverCol = x >= 0 ? x / Constants.TILE_SIZE : -1;
+        hoverRow = y >= 0 ? y / Constants.TILE_SIZE : -1;
+    }
+
+    public int getMouseX() { return mouseX; }
+    public int getMouseY() { return mouseY; }
+
     public void openLevelSelect() {
         scanAvailableLevels();
         levelScrollOffset = 0;
@@ -390,40 +408,10 @@ public class GameManager {
         if (panel != null) panel.resizeForLevel(Constants.COLS, Constants.ROWS);
     }
 
-    private InputStream getLevelStream(String path) {
-        InputStream is = getClass().getResourceAsStream(path);
-        if (is != null) return is;
-
-        ClassLoader cl = Thread.currentThread().getContextClassLoader();
-        if (cl != null) {
-            is = cl.getResourceAsStream(path.startsWith("/") ? path.substring(1) : path);
-            if (is != null) return is;
-        }
-
-        String cleanPath = path.startsWith("/") ? path : ("/" + path);
-        String[] candidatePaths = {
-            "src/main/resources" + cleanPath,
-            "BaoVeKhuVuon/src/main/resources" + cleanPath,
-            "target/classes" + cleanPath,
-            "BaoVeKhuVuon/target/classes" + cleanPath,
-            ".." + cleanPath,
-            "../BaoVeKhuVuon/src/main/resources" + cleanPath
-        };
-        for (String cp : candidatePaths) {
-            File f = new File(cp);
-            if (f.exists()) {
-                try {
-                    return new FileInputStream(f);
-                } catch (Exception ignored) {}
-            }
-        }
-        return null;
-    }
-
     private LevelData loadLevelDataOnly(int id) {
         String path = "/data/level_" + id + ".json";
         try {
-            InputStream is = getLevelStream(path);
+            InputStream is = ResourceLoader.open(path);
             if (is == null) return null;
             try (InputStream input = is;
                  InputStreamReader reader = new InputStreamReader(input, StandardCharsets.UTF_8)) {
@@ -445,12 +433,7 @@ public class GameManager {
         for (LevelPreview lp : availableLevels) {
             if (lp.id == id) return true;
         }
-        InputStream is = getLevelStream("/data/level_" + id + ".json");
-        if (is != null) {
-            try { is.close(); } catch (Exception ignored) {}
-            return true;
-        }
-        return false;
+        return ResourceLoader.exists("/data/level_" + id + ".json");
     }
 
     public void startLevel(int id) {
@@ -459,7 +442,7 @@ public class GameManager {
 
     public boolean loadLevel(String path) {
         try {
-            InputStream is = getLevelStream(path);
+            InputStream is = ResourceLoader.open(path);
             if (is == null) return false;
             try (InputStream input = is;
                  InputStreamReader reader = new InputStreamReader(input, StandardCharsets.UTF_8)) {
@@ -1303,8 +1286,8 @@ public class GameManager {
 
                 // Hiển thị số giây còn lại (ví dụ: 7.5s, 6.2s, 15s...)
                 float secLeft = c.getCurrentCooldown() / 60.0f;
-                String cdStr = (secLeft >= 10.0f) ? String.format(java.util.Locale.US, "%.0fs", secLeft)
-                        : String.format(java.util.Locale.US, "%.1fs", secLeft);
+                String cdStr = (secLeft >= 10.0f) ? String.format(Locale.US, "%.0fs", secLeft)
+                        : String.format(Locale.US, "%.1fs", secLeft);
 
                 Font cdFont = new Font("Arial", Font.BOLD, 13);
                 g.setFont(cdFont);
@@ -1454,9 +1437,9 @@ public class GameManager {
     private Image[] loadGameOverChoiceBars() {
         Image source = ImageLoader.getImage(
                 "src/main/resources/assets/images/losebars.png");
-        if (!(source instanceof java.awt.image.BufferedImage)) return new Image[0];
+        if (!(source instanceof BufferedImage)) return new Image[0];
 
-        java.awt.image.BufferedImage sheet = (java.awt.image.BufferedImage) source;
+        BufferedImage sheet = (BufferedImage) source;
         int barHeight = sheet.getHeight() / 3;
         Image[] bars = new Image[3];
         for (int i = 0; i < bars.length; i++) {
@@ -1541,9 +1524,9 @@ public class GameManager {
     private Image[] loadVictoryChoiceBars() {
         Image source = ImageLoader.getImage(
                 "src/main/resources/assets/images/victorychoicebars.png");
-        if (!(source instanceof java.awt.image.BufferedImage)) return new Image[0];
+        if (!(source instanceof BufferedImage)) return new Image[0];
 
-        java.awt.image.BufferedImage sheet = (java.awt.image.BufferedImage) source;
+        BufferedImage sheet = (BufferedImage) source;
         int barX = (int) (sheet.getWidth() * 0.075);
         int barWidth = (int) (sheet.getWidth() * 0.850);
         int barHeight = (int) (sheet.getHeight() * 0.210);
@@ -1727,7 +1710,7 @@ public class GameManager {
         if (shovelCooldown > 0) {
             float secLeft = shovelCooldown / 60.0f;
             wm.showMessage(
-                String.format(java.util.Locale.US, "Xẻng đang hồi chiêu! (%.1fs)", secLeft), mouseX, mouseY, new Color(255, 140, 0));
+                String.format(Locale.US, "Xẻng đang hồi chiêu! (%.1fs)", secLeft), mouseX, mouseY, new Color(255, 140, 0));
             AudioManager.getInstance().playBuzzerSound();
             return;
         }
@@ -1842,8 +1825,7 @@ public class GameManager {
             }
             else if (btnExitGO.contains(mX, mY)) {
                 AudioManager.getInstance().stopOutcomeMusic();
-                state = GameState.MENU;
-                if (panel != null) panel.resizeForLevel(Constants.COLS, Constants.ROWS);
+                goToMainMenu();
             }
             else collectCoinAt(mX, mY);
             return;
@@ -1858,8 +1840,7 @@ public class GameManager {
             }
             else if (btnExitGO.contains(mX, mY)) {
                 AudioManager.getInstance().stopOutcomeMusic();
-                state = GameState.MENU;
-                if (panel != null) panel.resizeForLevel(Constants.COLS, Constants.ROWS);
+                goToMainMenu();
             }
             else collectCoinAt(mX, mY);
             return;
@@ -2021,8 +2002,8 @@ public class GameManager {
 
         if (iceShroomCooldown > 0) {
             float secLeft = iceShroomCooldown / 60.0f;
-            String cdStr = (secLeft >= 10.0f) ? String.format(java.util.Locale.US, "%.0fs", secLeft)
-                    : String.format(java.util.Locale.US, "%.1fs", secLeft);
+            String cdStr = (secLeft >= 10.0f) ? String.format(Locale.US, "%.0fs", secLeft)
+                    : String.format(Locale.US, "%.1fs", secLeft);
             wm.showMessage(
                 "Bùa Đóng Băng đang hồi chiêu! (" + cdStr + ")", mouseX, mouseY, new Color(255, 140, 0));
             AudioManager.getInstance().playBuzzerSound();
@@ -2106,8 +2087,8 @@ public class GameManager {
 
         if (lawnMowerCooldown > 0) {
             float secLeft = lawnMowerCooldown / 60.0f;
-            String cdStr = (secLeft >= 10.0f) ? String.format(java.util.Locale.US, "%.0fs", secLeft)
-                    : String.format(java.util.Locale.US, "%.1fs", secLeft);
+            String cdStr = (secLeft >= 10.0f) ? String.format(Locale.US, "%.0fs", secLeft)
+                    : String.format(Locale.US, "%.1fs", secLeft);
             wm.showMessage(
                 "Xe Cắt Cỏ đang hồi chiêu! (" + cdStr + ")", mouseX, mouseY, new Color(255, 140, 0));
             AudioManager.getInstance().playBuzzerSound();
@@ -2663,7 +2644,7 @@ public class GameManager {
         int shadeH = (int) Math.ceil(r.height * cdRatio);
 
         Graphics2D gOverlay = (Graphics2D) g.create();
-        gOverlay.clip(new java.awt.geom.RoundRectangle2D.Float(r.x, r.y, r.width, r.height, 14, 14));
+        gOverlay.clip(new RoundRectangle2D.Float(r.x, r.y, r.width, r.height, 14, 14));
         gOverlay.setColor(new Color(0, 0, 0, 185));
         gOverlay.fillRect(r.x, r.y, r.width, shadeH);
 
@@ -2677,8 +2658,8 @@ public class GameManager {
             cdStr = String.format("%d:%02d", totalSec / 60, totalSec % 60);
         } else {
             float secLeft = cdFrames / 60.0f;
-            cdStr = (secLeft >= 10.0f) ? String.format(java.util.Locale.US, "%.0fs", secLeft)
-                    : String.format(java.util.Locale.US, "%.1fs", secLeft);
+            cdStr = (secLeft >= 10.0f) ? String.format(Locale.US, "%.0fs", secLeft)
+                    : String.format(Locale.US, "%.1fs", secLeft);
         }
 
         Font cdFont = new Font("Arial", Font.BOLD, isTimeFormat ? 11 : 12);

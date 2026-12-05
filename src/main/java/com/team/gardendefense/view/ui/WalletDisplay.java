@@ -8,6 +8,8 @@ import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
+import java.util.Locale;
 
 public final class WalletDisplay {
     private static final Image BAR_IMAGE =
@@ -18,7 +20,7 @@ public final class WalletDisplay {
     private WalletDisplay() {}
 
     public static Rectangle draw(Graphics2D g, int coins, int rightX, int y, int height) {
-        String amount = "$ " + String.format(java.util.Locale.US, "%,d", coins);
+        String amount = "$ " + String.format(Locale.US, "%,d", coins);
         Font font = new Font("Arial", Font.BOLD, Math.max(11, Math.round(height * 0.4f)));
         FontMetrics metrics = g.getFontMetrics(font);
         int textWidth = metrics.stringWidth(amount);
@@ -49,9 +51,9 @@ public final class WalletDisplay {
     }
 
     private static Image trimTransparentEdges(Image source) {
-        if (!(source instanceof java.awt.image.BufferedImage)) return source;
+        if (!(source instanceof BufferedImage)) return source;
 
-        java.awt.image.BufferedImage image = (java.awt.image.BufferedImage) source;
+        BufferedImage image = (BufferedImage) source;
         int minX = image.getWidth();
         int minY = image.getHeight();
         int maxX = -1;

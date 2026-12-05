@@ -4,6 +4,7 @@ import com.team.gardendefense.controller.GameManager;
 import com.team.gardendefense.model.entity.monster.Monster;
 import com.team.gardendefense.system.AudioManager;
 import com.team.gardendefense.utils.Constants;
+
 import java.awt.Graphics2D;
 
 /** Cây ăn thịt: đớp nuốt chửng 1 zombie ở gần, sau đó phải nhai một lúc mới đớp tiếp được. */

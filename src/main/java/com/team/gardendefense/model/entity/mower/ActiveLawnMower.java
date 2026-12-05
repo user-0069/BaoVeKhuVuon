@@ -2,9 +2,9 @@ package com.team.gardendefense.model.entity.mower;
 
 import com.team.gardendefense.controller.GameManager;
 import com.team.gardendefense.model.entity.monster.Monster;
+import com.team.gardendefense.system.AudioManager;
 import com.team.gardendefense.utils.Constants;
 import com.team.gardendefense.utils.ImageLoader;
-import com.team.gardendefense.view.renderer.Reanim;
 
 import java.awt.*;
 import java.util.List;
@@ -104,7 +104,7 @@ public class ActiveLawnMower {
                 if (zBounds.intersects(mowerHitbox) || (z.getX() >= x - 35 && z.getX() <= x + 85)) {
                     // Tiêu diệt zombie ngay lập tức
                     z.takeDamage(99999);
-                    com.team.gardendefense.system.AudioManager.getInstance().playMowerKillSound();
+                    AudioManager.getInstance().playMowerKillSound();
                     
                     // Nổ tung các mảnh văng zombie (đỏ, tím)
                     for (int i = 0; i < 12; i++) {

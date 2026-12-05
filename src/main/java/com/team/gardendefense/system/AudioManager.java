@@ -1,17 +1,19 @@
 package com.team.gardendefense.system;
 
-import javax.sound.sampled.*;
+import com.team.gardendefense.utils.ResourceLoader;
+
 import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileInputStream;
 import java.io.InputStream;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicLong;
+
+import javax.sound.sampled.*;
 
 /**
  * Quản lý phát âm thanh hiệu ứng (SFX) cho hệ thống chiến đấu, Coin và Shop.
@@ -205,45 +207,41 @@ public class AudioManager {
     }
 
     private void generateMowerRevTone() {
-        try {
-            float sampleRate = 44100f;
-            int durationMs = 260;
-            int totalSamples = (int) (sampleRate * (durationMs / 1000f));
-            byte[] buffer = new byte[totalSamples];
+        float sampleRate = 44100f;
+        int durationMs = 260;
+        int totalSamples = (int) (sampleRate * (durationMs / 1000f));
+        byte[] buffer = new byte[totalSamples];
 
-            for (int i = 0; i < totalSamples; i++) {
-                double time = i / (double) sampleRate;
-                float progress = (float) i / totalSamples;
-                double freq = 120.0 + 160.0 * progress;
-                double wave = Math.sin(2.0 * Math.PI * freq * time) * 0.6 +
-                              Math.sin(2.0 * Math.PI * (freq * 2.0) * time) * 0.3 +
-                              (Math.random() * 2.0 - 1.0) * 0.15;
-                double decay = Math.min(1.0, progress * 4.0) * (1.0 - progress * 0.3);
-                buffer[i] = (byte) (wave * decay * 110.0);
-            }
+        for (int i = 0; i < totalSamples; i++) {
+            double time = i / (double) sampleRate;
+            float progress = (float) i / totalSamples;
+            double freq = 120.0 + 160.0 * progress;
+            double wave = Math.sin(2.0 * Math.PI * freq * time) * 0.6 +
+                          Math.sin(2.0 * Math.PI * (freq * 2.0) * time) * 0.3 +
+                          (Math.random() * 2.0 - 1.0) * 0.15;
+            double decay = Math.min(1.0, progress * 4.0) * (1.0 - progress * 0.3);
+            buffer[i] = (byte) (wave * decay * 110.0);
+        }
 
-            playPcm8(sampleRate, buffer);
-        } catch (Exception ignored) {}
+        playPcm8(sampleRate, buffer);
     }
 
 
     private void generateMowerKillTone() {
-        try {
-            float sampleRate = 44100f;
-            int durationMs = 220;
-            int totalSamples = (int) (sampleRate * (durationMs / 1000f));
-            byte[] buffer = new byte[totalSamples];
+        float sampleRate = 44100f;
+        int durationMs = 220;
+        int totalSamples = (int) (sampleRate * (durationMs / 1000f));
+        byte[] buffer = new byte[totalSamples];
 
-            for (int i = 0; i < totalSamples; i++) {
-                double time = i / (double) sampleRate;
-                double crunch = (Math.random() * 2.0 - 1.0) * 0.7;
-                double thud = Math.sin(2.0 * Math.PI * 130.0 * time) * 0.4;
-                double decay = Math.exp(-9.0 * (i / (double) totalSamples));
-                buffer[i] = (byte) ((crunch + thud) * decay * 120.0);
-            }
+        for (int i = 0; i < totalSamples; i++) {
+            double time = i / (double) sampleRate;
+            double crunch = (Math.random() * 2.0 - 1.0) * 0.7;
+            double thud = Math.sin(2.0 * Math.PI * 130.0 * time) * 0.4;
+            double decay = Math.exp(-9.0 * (i / (double) totalSamples));
+            buffer[i] = (byte) ((crunch + thud) * decay * 120.0);
+        }
 
-            playPcm8(sampleRate, buffer);
-        } catch (Exception ignored) {}
+        playPcm8(sampleRate, buffer);
     }
 
     /**
@@ -264,29 +262,27 @@ public class AudioManager {
 
 
     private void generateGoldenShovelTone() {
-        try {
-            float sampleRate = 44100f;
-            int durationMs = 380;
-            int totalSamples = (int) (sampleRate * (durationMs / 1000f));
-            byte[] buffer = new byte[totalSamples];
+        float sampleRate = 44100f;
+        int durationMs = 380;
+        int totalSamples = (int) (sampleRate * (durationMs / 1000f));
+        byte[] buffer = new byte[totalSamples];
 
-            // Tiếng chuông vàng thu hoạch mặt trời (E6 -> G6 -> B6 -> E7)
-            float[] notes = {1318.5f, 1567.98f, 1975.5f, 2637.0f};
-            int samplesPerNote = totalSamples / notes.length;
+        // Tiếng chuông vàng thu hoạch mặt trời (E6 -> G6 -> B6 -> E7)
+        float[] notes = {1318.5f, 1567.98f, 1975.5f, 2637.0f};
+        int samplesPerNote = totalSamples / notes.length;
 
-            for (int i = 0; i < totalSamples; i++) {
-                int noteIdx = Math.min(i / samplesPerNote, notes.length - 1);
-                float freq = notes[noteIdx];
-                double time = i / (double) sampleRate;
-                double wave = Math.sin(2.0 * Math.PI * freq * time) * 0.65 +
-                              Math.sin(2.0 * Math.PI * (freq * 1.5) * time) * 0.25;
-                int noteLocal = i % samplesPerNote;
-                double decay = Math.exp(-5.0 * (noteLocal / (double) samplesPerNote));
-                buffer[i] = (byte) (wave * decay * 115.0);
-            }
+        for (int i = 0; i < totalSamples; i++) {
+            int noteIdx = Math.min(i / samplesPerNote, notes.length - 1);
+            float freq = notes[noteIdx];
+            double time = i / (double) sampleRate;
+            double wave = Math.sin(2.0 * Math.PI * freq * time) * 0.65 +
+                          Math.sin(2.0 * Math.PI * (freq * 1.5) * time) * 0.25;
+            int noteLocal = i % samplesPerNote;
+            double decay = Math.exp(-5.0 * (noteLocal / (double) samplesPerNote));
+            buffer[i] = (byte) (wave * decay * 115.0);
+        }
 
-            playPcm8(sampleRate, buffer);
-        } catch (Exception ignored) {}
+        playPcm8(sampleRate, buffer);
     }
 
     public void playFreezeSound() {
@@ -311,45 +307,41 @@ public class AudioManager {
     }
 
     private void generateBuzzerTone() {
-        try {
-            float sampleRate = 44100f;
-            int durationMs = 140;
-            int totalSamples = (int) (sampleRate * (durationMs / 1000f));
-            byte[] buffer = new byte[totalSamples];
-            for (int i = 0; i < totalSamples; i++) {
-                double time = i / (double) sampleRate;
-                double wave = Math.sin(2.0 * Math.PI * 180.0 * time) > 0 ? 0.7 : -0.7;
-                double decay = 1.0 - (i / (double) totalSamples);
-                buffer[i] = (byte) (wave * decay * 85.0);
-            }
-            playPcm8(sampleRate, buffer);
-        } catch (Exception ignored) {}
+        float sampleRate = 44100f;
+        int durationMs = 140;
+        int totalSamples = (int) (sampleRate * (durationMs / 1000f));
+        byte[] buffer = new byte[totalSamples];
+        for (int i = 0; i < totalSamples; i++) {
+            double time = i / (double) sampleRate;
+            double wave = Math.sin(2.0 * Math.PI * 180.0 * time) > 0 ? 0.7 : -0.7;
+            double decay = 1.0 - (i / (double) totalSamples);
+            buffer[i] = (byte) (wave * decay * 85.0);
+        }
+        playPcm8(sampleRate, buffer);
     }
 
     private void generatePowerUpTone() {
-        try {
-            float sampleRate = 44100f;
-            int durationMs = 350;
-            int totalSamples = (int) (sampleRate * (durationMs / 1000f));
-            byte[] buffer = new byte[totalSamples];
+        float sampleRate = 44100f;
+        int durationMs = 350;
+        int totalSamples = (int) (sampleRate * (durationMs / 1000f));
+        byte[] buffer = new byte[totalSamples];
 
-            // 4 nốt arpeggio tăng dần: C5 (523Hz), E5 (659Hz), G5 (784Hz), C6 (1046Hz)
-            float[] notes = {523.25f, 659.25f, 783.99f, 1046.50f};
-            int samplesPerNote = totalSamples / notes.length;
+        // 4 nốt arpeggio tăng dần: C5 (523Hz), E5 (659Hz), G5 (784Hz), C6 (1046Hz)
+        float[] notes = {523.25f, 659.25f, 783.99f, 1046.50f};
+        int samplesPerNote = totalSamples / notes.length;
 
-            for (int i = 0; i < totalSamples; i++) {
-                int noteIdx = Math.min(i / samplesPerNote, notes.length - 1);
-                float freq = notes[noteIdx];
-                double time = i / (double) sampleRate;
-                double wave = Math.sin(2.0 * Math.PI * freq * time) * 0.7 +
-                              Math.sin(2.0 * Math.PI * (freq * 2.0) * time) * 0.3;
-                int noteLocalIdx = i % samplesPerNote;
-                double decay = Math.exp(-4.2 * (noteLocalIdx / (double) samplesPerNote));
-                buffer[i] = (byte) (wave * decay * 115.0);
-            }
+        for (int i = 0; i < totalSamples; i++) {
+            int noteIdx = Math.min(i / samplesPerNote, notes.length - 1);
+            float freq = notes[noteIdx];
+            double time = i / (double) sampleRate;
+            double wave = Math.sin(2.0 * Math.PI * freq * time) * 0.7 +
+                          Math.sin(2.0 * Math.PI * (freq * 2.0) * time) * 0.3;
+            int noteLocalIdx = i % samplesPerNote;
+            double decay = Math.exp(-4.2 * (noteLocalIdx / (double) samplesPerNote));
+            buffer[i] = (byte) (wave * decay * 115.0);
+        }
 
-            playPcm8(sampleRate, buffer);
-        } catch (Exception ignored) {}
+        playPcm8(sampleRate, buffer);
     }
 
 
@@ -357,45 +349,41 @@ public class AudioManager {
      * Tổng hợp sóng sin âm thanh 'ting' trong trẻo với tần số nâng cao theo combo.
      */
     private void generateTingSound(int combo) {
-        try {
-            float baseFreq = 1600f + (combo * 120f); // Tăng dần từ ~1720Hz đến ~2800Hz
-            float sampleRate = 44100f;
-            int durationMs = 180;
-            int totalSamples = (int) (sampleRate * (durationMs / 1000f));
-            byte[] buffer = new byte[totalSamples];
+        float baseFreq = 1600f + (combo * 120f); // Tăng dần từ ~1720Hz đến ~2800Hz
+        float sampleRate = 44100f;
+        int durationMs = 180;
+        int totalSamples = (int) (sampleRate * (durationMs / 1000f));
+        byte[] buffer = new byte[totalSamples];
 
-            for (int i = 0; i < totalSamples; i++) {
-                double time = i / (double) sampleRate;
-                // Sóng sine kết hợp sóng họa âm bậc 2
-                double wave = Math.sin(2.0 * Math.PI * baseFreq * time) * 0.75 +
-                              Math.sin(2.0 * Math.PI * (baseFreq * 2.0) * time) * 0.25;
+        for (int i = 0; i < totalSamples; i++) {
+            double time = i / (double) sampleRate;
+            // Sóng sine kết hợp sóng họa âm bậc 2
+            double wave = Math.sin(2.0 * Math.PI * baseFreq * time) * 0.75 +
+                          Math.sin(2.0 * Math.PI * (baseFreq * 2.0) * time) * 0.25;
 
-                // Hàm suy giảm âm lượng theo đường cong mũ (Exponential Decay)
-                double decay = Math.exp(-14.0 * (i / (double) totalSamples));
-                buffer[i] = (byte) (wave * decay * 115.0);
-            }
+            // Hàm suy giảm âm lượng theo đường cong mũ (Exponential Decay)
+            double decay = Math.exp(-14.0 * (i / (double) totalSamples));
+            buffer[i] = (byte) (wave * decay * 115.0);
+        }
 
-            playPcm8(sampleRate, buffer);
-        } catch (Exception ignored) {}
+        playPcm8(sampleRate, buffer);
     }
 
 
     private void generateChimeTone(float freq1, float freq2, int durationMs) {
-        try {
-            float sampleRate = 44100f;
-            int totalSamples = (int) (sampleRate * (durationMs / 1000f));
-            byte[] buffer = new byte[totalSamples];
+        float sampleRate = 44100f;
+        int totalSamples = (int) (sampleRate * (durationMs / 1000f));
+        byte[] buffer = new byte[totalSamples];
 
-            for (int i = 0; i < totalSamples; i++) {
-                double time = i / (double) sampleRate;
-                float freq = (i < totalSamples / 2) ? freq1 : freq2;
-                double wave = Math.sin(2.0 * Math.PI * freq * time);
-                double decay = Math.exp(-6.0 * (i / (double) totalSamples));
-                buffer[i] = (byte) (wave * decay * 100.0);
-            }
+        for (int i = 0; i < totalSamples; i++) {
+            double time = i / (double) sampleRate;
+            float freq = (i < totalSamples / 2) ? freq1 : freq2;
+            double wave = Math.sin(2.0 * Math.PI * freq * time);
+            double decay = Math.exp(-6.0 * (i / (double) totalSamples));
+            buffer[i] = (byte) (wave * decay * 100.0);
+        }
 
-            playPcm8(sampleRate, buffer);
-        } catch (Exception ignored) {}
+        playPcm8(sampleRate, buffer);
     }
 
     /**
@@ -423,7 +411,9 @@ public class AudioManager {
                     activeOutcomeLine.stop();
                     activeOutcomeLine.flush();
                     activeOutcomeLine.close();
-                } catch (Exception ignored) {}
+                } catch (IllegalStateException e) {
+                    // Nhạc đã tự dừng trước đó thì không cần làm gì
+                }
                 activeOutcomeLine = null;
             }
         }
@@ -481,7 +471,7 @@ public class AudioManager {
                 }
             }
             if (line != null) {
-                try { line.close(); } catch (Exception ignored) {}
+                line.close();
             }
         }
     }
@@ -594,14 +584,16 @@ public class AudioManager {
                 }
                 line.drain();
             }
-        } catch (Exception ignored) {}
+        } catch (LineUnavailableException | IllegalArgumentException e) {
+            // Máy không có thiết bị âm thanh: bỏ qua, game vẫn chạy bình thường
+        }
     }
 
     private void writeScaledChunk(
             SourceDataLine line, byte[] src, int offset, int len, AudioFormat format, byte[] scratch) {
         float gain = getGain();
         if (gain <= 0.0f) {
-            java.util.Arrays.fill(scratch, 0, len, (byte) 0);
+            Arrays.fill(scratch, 0, len, (byte) 0);
             line.write(scratch, 0, len);
             return;
         }
@@ -647,7 +639,7 @@ public class AudioManager {
         CachedSound existing = soundCache.get(path);
         if (existing != null) return existing;
 
-        try (InputStream rawStream = openSoundStream(path)) {
+        try (InputStream rawStream = ResourceLoader.open(path)) {
             if (rawStream == null) return null;
             try (AudioInputStream in = AudioSystem.getAudioInputStream(new BufferedInputStream(rawStream))) {
                 AudioFormat baseFormat = in.getFormat();
@@ -683,46 +675,5 @@ public class AudioManager {
         }
     }
 
-    private InputStream openSoundStream(String path) {
-        try {
-            File direct = new File(path);
-            if (direct.exists() && direct.isFile()) {
-                return new FileInputStream(direct);
-            }
-            String resPath = path.replace('\\', '/');
-            if (resPath.startsWith("src/main/resources/")) {
-                resPath = resPath.substring("src/main/resources".length());
-            } else if (resPath.startsWith("BaoVeKhuVuon/src/main/resources/")) {
-                resPath = resPath.substring("BaoVeKhuVuon/src/main/resources".length());
-            }
-            if (!resPath.startsWith("/")) {
-                resPath = "/" + resPath;
-            }
-
-            InputStream is = AudioManager.class.getResourceAsStream(resPath);
-            if (is != null) return is;
-            ClassLoader cl = Thread.currentThread().getContextClassLoader();
-            if (cl != null) {
-                is = cl.getResourceAsStream(resPath.substring(1));
-                if (is != null) return is;
-            }
-
-            String[] roots = {
-                "src/main/resources",
-                "BaoVeKhuVuon/src/main/resources",
-                "../src/main/resources",
-                "target/classes",
-                "BaoVeKhuVuon/target/classes",
-                "../target/classes"
-            };
-            for (String root : roots) {
-                File f = new File(root + resPath);
-                if (f.exists() && f.isFile()) {
-                    return new FileInputStream(f);
-                }
-            }
-        } catch (Exception ignored) {}
-        return null;
-    }
 }
 

@@ -1,12 +1,12 @@
 package com.team.gardendefense.system;
 
+import com.team.gardendefense.model.entity.coin.CoinType;
+
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
-import com.team.gardendefense.model.entity.coin.CoinType;
 
 import java.awt.Color;
-
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;

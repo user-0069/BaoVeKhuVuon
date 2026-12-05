@@ -4,11 +4,11 @@ import com.team.gardendefense.controller.GameManager;
 import com.team.gardendefense.system.ShopItem;
 import com.team.gardendefense.system.ShopManager;
 import com.team.gardendefense.system.WalletManager;
-import com.team.gardendefense.utils.Constants;
 import com.team.gardendefense.utils.ImageLoader;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
+import java.util.Locale;
 
 /** Màn hình cửa hàng: mua pet và các vật phẩm hỗ trợ bằng xu. */
 public class ShopScreen {
@@ -110,14 +110,14 @@ public class ShopScreen {
         // Nút quay lại đồ họa PvZ
         btnBack.setBounds(offsetX + Math.round(24 * scale), offsetY + Math.round(18 * scale),
                 Math.round(150 * scale), Math.round(76 * scale));
-        boolean backHover = btnBack.contains(gm.mouseX, gm.mouseY);
+        boolean backHover = btnBack.contains(gm.getMouseX(), gm.getMouseY());
         if (btnBackImg != null) {
             int drawWidth = btnBack.width + (backHover ? Math.round(4 * scale) : 0);
             int drawHeight = btnBack.height + (backHover ? Math.round(2 * scale) : 0);
             g.drawImage(btnBackImg, btnBack.x - (drawWidth - btnBack.width) / 2,
                     btnBack.y - (drawHeight - btnBack.height) / 2, drawWidth, drawHeight, null);
         } else {
-            drawCustomButton(g, btnBack, "QUAY LẠI", gm.mouseX, gm.mouseY, new Color(139, 69, 19));
+            drawCustomButton(g, btnBack, "QUAY LẠI", gm.getMouseX(), gm.getMouseY(), new Color(139, 69, 19));
         }
 
         // Bảng ví tiền bằng đồ họa shop
@@ -150,7 +150,7 @@ public class ShopScreen {
             int iconX = cx + (boardW - iconSize.width) / 2;
             int iconY = cy - iconSize.height - Math.round(5 * layoutScale);
             itemRects[i] = new Rectangle(cx, iconY, boardW, cy + boardH - iconY);
-            boolean hovered = itemRects[i].contains(gm.mouseX, gm.mouseY);
+            boolean hovered = itemRects[i].contains(gm.getMouseX(), gm.getMouseY());
             if (hovered) {
                 hoveredItem = item;
             }
@@ -185,7 +185,7 @@ public class ShopScreen {
 
             g.setFont(new Font("Arial", Font.BOLD, Math.max(12, Math.round(18 * layoutScale))));
             g.setColor(canBuy ? new Color(42, 91, 48) : new Color(100, 53, 38));
-            String priceText = "$ " + String.format(java.util.Locale.US, "%,d", item.getPrice());
+            String priceText = "$ " + String.format(Locale.US, "%,d", item.getPrice());
             drawCenteredString(g, priceText, textCenterX, cy + Math.round(78 * layoutScale));
 
             if (isOwned) {

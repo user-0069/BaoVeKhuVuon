@@ -1,15 +1,22 @@
 package com.team.gardendefense.view.renderer;
-import com.team.gardendefense.utils.Constants;
+
 import com.team.gardendefense.controller.GameManager;
 import com.team.gardendefense.controller.InputHandler;
-import javax.swing.JPanel;
+import com.team.gardendefense.utils.Constants;
+
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.Point;
-import java.awt.Color;
+import java.awt.RenderingHints;
+import java.awt.Toolkit;
+import java.awt.Window;
 import java.util.concurrent.locks.LockSupport;
+
+import javax.swing.JFrame;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 
 public class GamePanel extends JPanel implements Runnable {
     private Thread gameThread;
@@ -35,7 +42,7 @@ public class GamePanel extends JPanel implements Runnable {
         int width = Math.max(Constants.SCREEN_WIDTH, cols * Constants.TILE_SIZE);
         int height = Math.max(Constants.SCREEN_HEIGHT, rows * Constants.TILE_SIZE);
 
-        java.awt.Dimension screen = java.awt.Toolkit.getDefaultToolkit().getScreenSize();
+        Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
         if (height > screen.height - 70) {
             height = screen.height - 70;
         }
@@ -44,8 +51,8 @@ public class GamePanel extends JPanel implements Runnable {
         }
 
         this.setPreferredSize(new Dimension(width, height));
-        java.awt.Window win = javax.swing.SwingUtilities.getWindowAncestor(this);
-        if (win instanceof javax.swing.JFrame) {
+        Window win = SwingUtilities.getWindowAncestor(this);
+        if (win instanceof JFrame) {
             win.pack();
             win.setLocationRelativeTo(null);
         }

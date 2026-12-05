@@ -1,13 +1,15 @@
 package com.team.gardendefense.model.entity.plant;
-import java.awt.Color;
-import java.awt.Graphics2D;
-import java.awt.Rectangle;
-import java.awt.Image;
-import com.team.gardendefense.utils.ImageLoader;
-import com.team.gardendefense.utils.Constants;
+
 import com.team.gardendefense.controller.GameManager;
 import com.team.gardendefense.model.entity.monster.Monster;
+import com.team.gardendefense.utils.Constants;
+import com.team.gardendefense.utils.ImageLoader;
 import com.team.gardendefense.view.renderer.Reanim;
+
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.Image;
+import java.awt.Rectangle;
 
 public abstract class Plant {
     public static final int DIR_UP = 0;

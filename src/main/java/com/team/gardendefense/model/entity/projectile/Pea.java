@@ -1,6 +1,7 @@
 package com.team.gardendefense.model.entity.projectile;
 
 import com.team.gardendefense.utils.ImageLoader;
+
 import java.awt.Rectangle;
 
 /** Đạn đậu do cây bắn ra. Đạn băng (freeze) làm chậm zombie. */

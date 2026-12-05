@@ -1,6 +1,7 @@
 package com.team.gardendefense.main;
 
 import com.team.gardendefense.view.renderer.GamePanel;
+
 import javax.swing.JFrame;
 
 public class GameLauncher {

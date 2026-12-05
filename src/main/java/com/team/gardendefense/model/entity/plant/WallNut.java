@@ -1,6 +1,7 @@
 package com.team.gardendefense.model.entity.plant;
-import com.team.gardendefense.utils.Constants;
+
 import com.team.gardendefense.controller.GameManager;
+import com.team.gardendefense.utils.Constants;
 
 public class WallNut extends Plant {
     public WallNut(int col, int row) { 

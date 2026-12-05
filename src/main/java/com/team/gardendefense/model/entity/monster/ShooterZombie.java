@@ -6,6 +6,7 @@ import com.team.gardendefense.model.entity.projectile.ZombieBone;
 import com.team.gardendefense.model.level.Waypoint;
 import com.team.gardendefense.system.AudioManager;
 import com.team.gardendefense.utils.Constants;
+
 import java.awt.Rectangle;
 
 /** Zombie ném xương: vừa đi vừa ném xương vào cây gần nhất trong tầm. */

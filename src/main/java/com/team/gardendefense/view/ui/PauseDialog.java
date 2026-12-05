@@ -2,10 +2,10 @@ package com.team.gardendefense.view.ui;
 
 import com.team.gardendefense.controller.GameManager;
 import com.team.gardendefense.system.AudioManager;
-import com.team.gardendefense.utils.Constants;
 import com.team.gardendefense.utils.ImageLoader;
 
 import java.awt.*;
+import java.awt.image.BufferedImage;
 
 /**
  * Bảng điều khiển Tạm dừng (Pause / Options Menu) trong trận đấu.
@@ -91,27 +91,27 @@ public class PauseDialog {
 
         // Button 1: TIẾP TỤC (Xanh lá cây rực rỡ)
         btnResume.setBounds(leftColumnX, startBtnY, btnW, btnH);
-        drawPvZButton(g2, btnResume, "TIẾP TỤC", gm.mouseX, gm.mouseY, new Color(46, 139, 87), new Color(60, 179, 113));
+        drawPvZButton(g2, btnResume, "TIẾP TỤC", gm.getMouseX(), gm.getMouseY(), new Color(46, 139, 87), new Color(60, 179, 113));
 
         // Button 2: CHƠI LẠI (Cam đất đá)
         btnRestart.setBounds(rightColumnX, startBtnY, btnW, btnH);
-        drawPvZButton(g2, btnRestart, "CHƠI LẠI TỪ ĐẦU", gm.mouseX, gm.mouseY, new Color(180, 82, 35), new Color(205, 92, 38));
+        drawPvZButton(g2, btnRestart, "CHƠI LẠI TỪ ĐẦU", gm.getMouseX(), gm.getMouseY(), new Color(180, 82, 35), new Color(205, 92, 38));
 
         // Button 3: CỬA HÀNG CRAZY DAVE (Vàng mật ong)
         btnShop.setBounds(leftColumnX, startBtnY + buttonStepY, btnW, btnH);
-        drawPvZButton(g2, btnShop, "CỬA HÀNG", gm.mouseX, gm.mouseY, new Color(160, 110, 30), new Color(190, 135, 40));
+        drawPvZButton(g2, btnShop, "CỬA HÀNG", gm.getMouseX(), gm.getMouseY(), new Color(160, 110, 30), new Color(190, 135, 40));
 
         // Button 4: THANH ĐIỀU CHỈNH ÂM LƯỢNG (Volume Slider)
         volumeControlRect.setBounds(rightColumnX, startBtnY + buttonStepY, btnW, btnH);
-        drawVolumeSlider(g2, volumeControlRect, gm.mouseX, gm.mouseY);
+        drawVolumeSlider(g2, volumeControlRect, gm.getMouseX(), gm.getMouseY());
 
         // Button 5: CHỌN MÀN KHÁC (Xanh ngọc bích sẫm)
         btnLevelSelect.setBounds(leftColumnX, startBtnY + buttonStepY * 2, btnW, btnH);
-        drawPvZButton(g2, btnLevelSelect, "CHỌN MÀN KHÁC", gm.mouseX, gm.mouseY, new Color(45, 85, 75), new Color(55, 105, 90));
+        drawPvZButton(g2, btnLevelSelect, "CHỌN MÀN KHÁC", gm.getMouseX(), gm.getMouseY(), new Color(45, 85, 75), new Color(55, 105, 90));
 
         // Button 6: VỀ MENU CHÍNH (Đỏ gạch / Nâu gỗ sẫm)
         btnMainMenu.setBounds(rightColumnX, startBtnY + buttonStepY * 2, btnW, btnH);
-        drawPvZButton(g2, btnMainMenu, "VỀ MENU CHÍNH", gm.mouseX, gm.mouseY, new Color(110, 40, 40), new Color(135, 50, 50));
+        drawPvZButton(g2, btnMainMenu, "VỀ MENU CHÍNH", gm.getMouseX(), gm.getMouseY(), new Color(110, 40, 40), new Color(135, 50, 50));
 
         g2.dispose();
     }
@@ -129,13 +129,13 @@ public class PauseDialog {
     private Image removeImageMatte(
             Image source, Color matte, int innerTolerance, int edgeTolerance,
             boolean cropToContent, boolean removeBoardWatermark) {
-        if (!(source instanceof java.awt.image.BufferedImage)) return source;
+        if (!(source instanceof BufferedImage)) return source;
 
-        java.awt.image.BufferedImage original = (java.awt.image.BufferedImage) source;
+        BufferedImage original = (BufferedImage) source;
         int width = original.getWidth();
         int height = original.getHeight();
-        java.awt.image.BufferedImage cleaned = new java.awt.image.BufferedImage(
-                width, height, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        BufferedImage cleaned = new BufferedImage(
+                width, height, BufferedImage.TYPE_INT_ARGB);
         Graphics2D copyGraphics = cleaned.createGraphics();
         copyGraphics.drawImage(original, 0, 0, null);
         copyGraphics.dispose();
@@ -220,7 +220,7 @@ public class PauseDialog {
     }
 
     private int enqueueMattePixel(
-            java.awt.image.BufferedImage image, int pixelIndex, Color matte,
+            BufferedImage image, int pixelIndex, Color matte,
             int edgeTolerance, int[] queue, int queueEnd) {
         int x = pixelIndex % image.getWidth();
         int y = pixelIndex / image.getWidth();
@@ -247,7 +247,7 @@ public class PauseDialog {
                 && Math.abs(blue - matte.getBlue()) <= tolerance;
     }
 
-    private void removeCornerWatermark(java.awt.image.BufferedImage image, int startXPercent, int startYPercent) {
+    private void removeCornerWatermark(BufferedImage image, int startXPercent, int startYPercent) {
         int startX = image.getWidth() * startXPercent / 100;
         int startY = image.getHeight() * startYPercent / 100;
         for (int y = startY; y < image.getHeight(); y++) {
@@ -269,7 +269,7 @@ public class PauseDialog {
         // 1. Tiếp tục
         if (btnResume.contains(mX, mY)) {
             AudioManager.getInstance().playBuySound();
-            gm.state = GameManager.GameState.PLAYING;
+            gm.resumeGame();
             return;
         }
 
@@ -297,8 +297,7 @@ public class PauseDialog {
         // 6. Về Menu chính
         if (btnMainMenu.contains(mX, mY)) {
             AudioManager.getInstance().playBuySound();
-            gm.state = GameManager.GameState.MENU;
-            if (gm.getPanel() != null) gm.getPanel().resizeForLevel(Constants.COLS, Constants.ROWS);
+            gm.goToMainMenu();
             return;
         }
     }

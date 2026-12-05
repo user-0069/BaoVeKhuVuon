@@ -1,6 +1,7 @@
 package com.team.gardendefense.model.entity.projectile;
 
 import com.team.gardendefense.utils.ImageLoader;
+
 import java.awt.Rectangle;
 
 /** Cục đá do ShooterZombie ném vào cây. */

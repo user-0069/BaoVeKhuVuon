@@ -2,6 +2,7 @@ package com.team.gardendefense.model.entity.monster;
 
 import com.team.gardendefense.model.level.Waypoint;
 import com.team.gardendefense.utils.Constants;
+
 import java.awt.Rectangle;
 
 /** Zombie thường: đi theo đường, gặp cây thì đứng lại cắn. */

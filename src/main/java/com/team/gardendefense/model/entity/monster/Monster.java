@@ -1,10 +1,5 @@
 package com.team.gardendefense.model.entity.monster;
-import java.awt.Graphics2D;
-import java.util.List;
-import java.awt.Rectangle;
-import java.awt.Image;
-import java.awt.AlphaComposite;
-import com.team.gardendefense.utils.ImageLoader;
+
 import com.team.gardendefense.controller.GameManager;
 import com.team.gardendefense.model.entity.coin.CoinType;
 import com.team.gardendefense.model.entity.plant.Plant;
@@ -12,7 +7,15 @@ import com.team.gardendefense.model.level.Waypoint;
 import com.team.gardendefense.system.AudioManager;
 import com.team.gardendefense.system.LootTable;
 import com.team.gardendefense.utils.Constants;
+import com.team.gardendefense.utils.ImageLoader;
 import com.team.gardendefense.view.renderer.Reanim;
+
+import java.awt.AlphaComposite;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.Image;
+import java.awt.Rectangle;
+import java.util.List;
 
 public abstract class Monster {
     public static final int MAX_DEATH_TIMER = 80; // khoảng 1,3 giây mờ dần khi chết
@@ -196,30 +199,30 @@ public abstract class Monster {
 
         if (completelyFrozen) {
             // Khối băng pha lê 3D bọc kín zombie
-            g2.setColor(new java.awt.Color(160, 220, 255, 115));
+            g2.setColor(new Color(160, 220, 255, 115));
             g2.fillRoundRect(bx, by, bw, bh, 14, 14);
 
-            g2.setColor(new java.awt.Color(230, 250, 255, 220));
+            g2.setColor(new Color(230, 250, 255, 220));
             g2.drawRoundRect(bx, by, bw, bh, 14, 14);
 
             // Các vệt phản quang pha lê & tia nứt băng
-            g2.setColor(new java.awt.Color(255, 255, 255, 170));
+            g2.setColor(new Color(255, 255, 255, 170));
             g2.drawLine(bx + 6, by + 6, bx + 18, by + 18);
             g2.drawLine(bx + 8, by + 6, bx + 24, by + 12);
             g2.drawLine(bx + bw - 10, by + 8, bx + bw - 20, by + 22);
 
             // Bông tuyết lấp lánh trên đỉnh khối băng (vẽ vector)
-            g2.setColor(new java.awt.Color(220, 245, 255));
+            g2.setColor(new Color(220, 245, 255));
             g2.drawLine(cx, by - 6, cx, by);
             g2.drawLine(cx - 3, by - 3, cx + 3, by - 3);
             g2.drawLine(cx - 2, by - 5, cx + 2, by - 1);
             g2.drawLine(cx - 2, by - 1, cx + 2, by - 5);
         } else {
             // Lớp sương lạnh buốt & hào quang xanh nhạt khi bị làm chậm
-            g2.setColor(new java.awt.Color(64, 164, 255, 60));
+            g2.setColor(new Color(64, 164, 255, 60));
             g2.fillRoundRect(bx + 4, by + 4, bw - 8, bh - 8, 12, 12);
 
-            g2.setColor(new java.awt.Color(135, 206, 250, 180));
+            g2.setColor(new Color(135, 206, 250, 180));
             g2.fillOval(bx + 4, by + 10, 4, 4);
         }
         g2.dispose();
