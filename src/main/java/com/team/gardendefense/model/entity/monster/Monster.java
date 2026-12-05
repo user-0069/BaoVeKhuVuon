@@ -9,6 +9,7 @@ import com.team.gardendefense.controller.GameManager;
 import com.team.gardendefense.model.entity.coin.CoinType;
 import com.team.gardendefense.model.entity.plant.Plant;
 import com.team.gardendefense.model.level.Waypoint;
+import com.team.gardendefense.system.AudioManager;
 import com.team.gardendefense.system.LootTable;
 import com.team.gardendefense.utils.Constants;
 import com.team.gardendefense.view.renderer.Reanim;
@@ -54,26 +55,84 @@ public abstract class Monster {
         this.image = ImageLoader.getImage("src/main/resources/assets/images/" + imageName);
     }
 
-    // Mỗi loại zombie tự quyết định cách di chuyển và tấn công (đa hình)
-    public abstract void update(GameManager gm);
+    protected int biteTimer = 0;
+
+    // Mỗi loại zombie có tốc độ, sát thương cắn và tốc độ cắn riêng
+    protected abstract float getBaseSpeed();
+    protected abstract int getBiteDamage();
+    protected abstract int getBiteRate();
+    public abstract Rectangle getBounds();
+
+    /** Hành động riêng khi đang đi (ví dụ ném xương). Zombie thường không làm gì thêm. */
+    protected void useSpecialAbility(GameManager gm) {
+    }
+
+    /** Mỗi khung hình: chết thì mờ dần, bị đóng băng thì đứng yên, gặp cây thì cắn, còn lại thì đi tiếp. */
+    public void update(GameManager gm) {
+        if (health <= 0) {
+            handleDeathSequence(gm);
+            return;
+        }
+        dropArmWhenHurt(gm);
+
+        float speed = getCurrentSpeed();
+        if (speed == 0) {
+            return; // Bị đóng băng cứng: không đi, không cắn
+        }
+        advanceAnimation(speed / getBaseSpeed());
+
+        if (attackTarget != null && (attackTarget.isDead() || !gm.getPlants().contains(attackTarget))) {
+            attackTarget = null;
+        }
+        if (attackTarget != null) {
+            bitePlant();
+            return;
+        }
+
+        useSpecialAbility(gm);
+        moveAlongWaypoints(speed);
+    }
+
+    private void bitePlant() {
+        biteTimer++;
+        if (biteTimer >= getBiteRate()) {
+            attackTarget.takeDamage(getBiteDamage());
+            AudioManager.getInstance().playZombieChompSound();
+            biteTimer = 0;
+        }
+    }
+
+    /** Rơi một cánh tay khi zombie còn một nửa máu. */
+    private void dropArmWhenHurt(GameManager gm) {
+        if (!armDropped && health <= maxHealth / 2) {
+            armDropped = true;
+            lostArm = true;
+            gm.spawnZombieLimb(ZombieLimb.createArm(x, y, facingRight));
+        }
+    }
+
+    /** Tốc độ sau khi tính hiệu ứng băng. Trả về 0 nếu bị đóng băng cứng. */
+    private float getCurrentSpeed() {
+        if (freezeTimer <= 0) {
+            completelyFrozen = false;
+            return getBaseSpeed();
+        }
+        freezeTimer--;
+        if (freezeTimer <= Constants.FREEZE_DURATION) {
+            completelyFrozen = false;
+        }
+        if (completelyFrozen) {
+            return 0;
+        }
+        return getBaseSpeed() * Constants.FREEZE_SPEED_MULTI;
+    }
 
     public float getX() { return x; }
     public float getY() { return y; }
-    public int getHealth() { return health; }
-    public int getMaxHealth() { return maxHealth; }
-    public boolean isMiniBoss() { return isMiniBoss; }
-    public boolean isDying() { return dying; }
-    public boolean isFacingRight() { return facingRight; }
     public Plant getAttackTarget() { return attackTarget; }
 
     public void setAttackTarget(Plant target) {
         this.attackTarget = target;
-    }
-
-    /** Đẩy zombie lùi lại (dùng khi bị xe cắt cỏ hoặc hiệu ứng hất văng). */
-    public void moveBy(float dx, float dy) {
-        this.x += dx;
-        this.y += dy;
     }
 
     protected Reanim animation;
@@ -98,8 +157,7 @@ public abstract class Monster {
             if (deathAlpha < 1.0f) {
                 g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0f, Math.min(1f, deathAlpha))));
             }
-            // Scale and offset adjusted so the zombie stays strictly on the dirt road without overflowing into grass,
-            // aligned on the exact same ground baseline (Y = 57) as plants.
+            // Thu nhỏ và dịch xuống để chân zombie nằm cùng đường đáy với cây (y + 57)
             String clip = dying ? "death" : (attackTarget == null ? "walk" : "eat");
             rendered = animation.draw(g2, x + 10, y - 11, 0.55f, clip, animationTicks, true, lostArm, lostHead);
             g2.dispose();
@@ -113,7 +171,7 @@ public abstract class Monster {
             int h = Constants.TILE_SIZE - 7;
             int drawX = (int)x + 6;
             int drawY = (int)y + (57 - h);
-            // Base image faces left. If moving right, flip horizontally
+            // Ảnh gốc quay mặt sang trái, đi sang phải thì lật ngang
             if (facingRight) {
                 g2.drawImage(image, drawX + w, drawY, -w, h, null);
             } else {
@@ -169,7 +227,6 @@ public abstract class Monster {
 
     public void takeDamage(int amount) { health -= amount; }
     public boolean isDead() { return health <= 0; }
-    public boolean isAlive() { return health > 0 && !dying; }
     public boolean isCompletelyDead() { return deadFinished; }
 
     public void handleDeathSequence(GameManager gm) {
@@ -204,8 +261,6 @@ public abstract class Monster {
             deadFinished = true;
         }
     }
-    public abstract Rectangle getBounds();
-
     /** Zombie đã đi hết đường hoặc ra khỏi bản đồ thì người chơi thua. */
     public boolean hasReachedEnd(int mapWidth, int mapHeight) {
         if (x >= mapWidth || y >= mapHeight) {

@@ -16,18 +16,18 @@ import java.awt.geom.AffineTransform;
 public class ZombieLimb {
     public enum LimbType { ARM, HEAD }
 
-    public float x, y;
-    public float vx, vy;
-    public float rotation = 0;
-    public float angularVel;
-    public float groundY;
-    public int timer;
+    private float x, y;
+    private float vx, vy;
+    private float rotation = 0;
+    private float angularVel;
+    private float groundY;
+    private int timer;
     public static final int MAX_TIMER = 90; // 1.5 giây ở 60 FPS
     public static final float ZOMBIE_SCALE = 0.55f; // Giữ nguyên đúng tỉ lệ 0.55f của mô hình Zombie gốc
-    public boolean facingRight;
-    public LimbType type;
-    public Image image;
-    public boolean onGround = false;
+    private boolean facingRight;
+    private LimbType type;
+    private Image image;
+    private boolean onGround = false;
 
     public ZombieLimb(float x, float y, float vx, float vy, float angularVel, float groundY, LimbType type, boolean facingRight) {
         this.x = x;

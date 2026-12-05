@@ -1,69 +1,22 @@
 package com.team.gardendefense.system;
 
-/**
- * Quản lý logic mua sắm và giá cả của các vật phẩm trong Cửa Hàng Meta-game.
- */
+/** Xử lý việc mua vật phẩm trong cửa hàng bằng xu của người chơi. */
 public class ShopManager {
     private static final ShopManager instance = new ShopManager();
     public static ShopManager getInstance() { return instance; }
 
-    public static final int PRICE_PET_SNAIL = 1500;
-    public static final int PRICE_CHOCOLATE = 80;
-    public static final int PRICE_LAWN_MOWER = 350;
-    public static final int PRICE_ICE_SHROOM = 200;
-    public static final int PRICE_GOLDEN_SHOVEL = 100;
-
     private ShopManager() {}
 
-    public boolean buyPetSnail() {
-        WalletManager wm = WalletManager.getInstance();
-        if (wm.getData().hasPetSnail) return false; // Đã mua rồi
-        if (wm.spendCoins(PRICE_PET_SNAIL)) {
-            wm.getData().hasPetSnail = true;
-            wm.save();
-            return true;
+    /** Mua 1 vật phẩm. Trả về false nếu không đủ xu hoặc pet đã mua rồi. */
+    public boolean buy(ShopItem item) {
+        WalletManager wallet = WalletManager.getInstance();
+        if (item.isBuyOnce() && wallet.getItemCount(item) > 0) {
+            return false;
         }
-        return false;
-    }
-
-    public boolean buyChocolate() {
-        WalletManager wm = WalletManager.getInstance();
-        if (wm.spendCoins(PRICE_CHOCOLATE)) {
-            wm.getData().chocolateCount++;
-            wm.save();
-            return true;
+        if (!wallet.spendCoins(item.getPrice())) {
+            return false;
         }
-        return false;
-    }
-
-    public boolean buyLawnMower() {
-        WalletManager wm = WalletManager.getInstance();
-        if (wm.spendCoins(PRICE_LAWN_MOWER)) {
-            wm.getData().lawnMowerBackupCount++;
-            wm.save();
-            return true;
-        }
-        return false;
-    }
-
-    public boolean buyIceShroom() {
-        WalletManager wm = WalletManager.getInstance();
-        if (wm.spendCoins(PRICE_ICE_SHROOM)) {
-            wm.getData().iceShroomBlastCount++;
-            wm.save();
-            return true;
-        }
-        return false;
-    }
-
-    public boolean buyGoldenShovel() {
-        WalletManager wm = WalletManager.getInstance();
-        if (wm.spendCoins(PRICE_GOLDEN_SHOVEL)) {
-            wm.getData().goldenShovelCount++;
-            wm.save();
-            return true;
-        }
-        return false;
+        wallet.addItem(item);
+        return true;
     }
 }
-

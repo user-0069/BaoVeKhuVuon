@@ -34,7 +34,6 @@ public enum PlantType {
         this.facingLeft = facingLeft;
     }
 
-    public int getId() { return id; }
     public int getCost() { return cost; }
     public int getCooldown() { return cooldown; }
     public String getCardImage() { return cardImage; }

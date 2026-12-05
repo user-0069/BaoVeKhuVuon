@@ -15,7 +15,7 @@ import java.awt.Rectangle;
  * - Có thể ăn Chocolate để tăng 250% tốc độ di chuyển trong 3 phút.
  */
 public class PetSnail implements IAutoCollector {
-    public float x, y;
+    private float x, y;
     private float baseSpeed = 1.6f;
     private float currentSpeed;
     private boolean facingRight = true;
@@ -52,8 +52,8 @@ public class PetSnail implements IAutoCollector {
         scanAndCollect(gm);
 
         if (targetCoin != null) {
-            float tx = targetCoin.x;
-            float ty = targetCoin.y;
+            float tx = targetCoin.getX();
+            float ty = targetCoin.getY();
 
             float dx = tx - x;
             float dy = ty - y;
@@ -83,7 +83,7 @@ public class PetSnail implements IAutoCollector {
     @Override
     public void scanAndCollect(GameManager gm) {
         // Nếu target cũ đã chết hoặc đang bay về ví thì bỏ chọn
-        if (targetCoin != null && (targetCoin.isDead() || targetCoin.state == Coin.State.COLLECTING)) {
+        if (targetCoin != null && (targetCoin.isDead() || targetCoin.isBeingCollected())) {
             targetCoin = null;
         }
 
@@ -94,8 +94,8 @@ public class PetSnail implements IAutoCollector {
         Coin nearest = null;
 
         for (Coin c : gm.getCoins()) {
-            if (c.isDead() || c.state == Coin.State.COLLECTING) continue;
-            float dist = (float) Math.hypot(c.x - x, c.y - y);
+            if (c.isDead() || c.isBeingCollected()) continue;
+            float dist = (float) Math.hypot(c.getX() - x, c.getY() - y);
             if (dist < minDistance) {
                 minDistance = dist;
                 nearest = c;
@@ -113,6 +113,9 @@ public class PetSnail implements IAutoCollector {
             this.boostTimer = 60 * 180; // 3 phút (10800 ticks)
         }
     }
+
+    public float getX() { return x; }
+    public float getY() { return y; }
 
     public int getBoostTimer() {
         return boostTimer;

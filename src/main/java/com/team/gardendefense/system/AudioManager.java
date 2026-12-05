@@ -82,7 +82,7 @@ public class AudioManager {
     private volatile boolean sfxEnabled = true;
 
     private AudioManager() {
-        Integer saved = WalletManager.getInstance().getData().sfxVolumePercent;
+        Integer saved = WalletManager.getInstance().getSavedVolumePercent();
         if (saved != null) {
             applyVolume(saved / 100.0f, false);
         }
@@ -122,9 +122,7 @@ public class AudioManager {
     }
 
     public void saveVolume() {
-        WalletManager wm = WalletManager.getInstance();
-        wm.getData().sfxVolumePercent = getVolumePercent();
-        wm.save();
+        WalletManager.getInstance().saveVolumePercent(getVolumePercent());
     }
 
     private void applyVolume(float volume, boolean save) {
@@ -169,13 +167,7 @@ public class AudioManager {
      */
     public void playDiamondSound() {
         if (!sfxEnabled) return;
-        soundPool.submit(() -> {
-            boolean played = playAudioFile("src/main/resources/assets/sounds/diamond.au");
-            if (!played) {
-                // Nếu file au không load được, tự động phát âm thanh kim cương ngân dài đặc biệt
-                generateDiamondTone();
-            }
-        });
+        playFileAsync("src/main/resources/assets/sounds/diamond.au");
     }
 
     /**
@@ -189,9 +181,6 @@ public class AudioManager {
     }
 
     /**
-     * Phát âm thanh đóng băng toàn sân (hiệu ứng tinh thể băng giá ngân vang).
-     */
-    /**
      * Phát âm thanh gầm rú khởi động xe cắt cỏ khi chuẩn bị chọn hàng.
      */
     public void playMowerRevSound() {
@@ -204,12 +193,7 @@ public class AudioManager {
      */
     public void playMowerLaunchSound() {
         if (!sfxEnabled) return;
-        soundPool.submit(() -> {
-            boolean played = playAudioFile("src/main/resources/assets/sounds/lawnmower.wav");
-            if (!played) {
-                generateMowerLaunchTone();
-            }
-        });
+        playFileAsync("src/main/resources/assets/sounds/lawnmower.wav");
     }
 
     /**
@@ -242,26 +226,6 @@ public class AudioManager {
         } catch (Exception ignored) {}
     }
 
-    private void generateMowerLaunchTone() {
-        try {
-            float sampleRate = 44100f;
-            int durationMs = 500;
-            int totalSamples = (int) (sampleRate * (durationMs / 1000f));
-            byte[] buffer = new byte[totalSamples];
-
-            for (int i = 0; i < totalSamples; i++) {
-                double time = i / (double) sampleRate;
-                double rumble = Math.sin(2.0 * Math.PI * 160.0 * time) * 0.5 +
-                                Math.sin(2.0 * Math.PI * 320.0 * time) * 0.3 +
-                                (Math.random() * 2.0 - 1.0) * 0.25;
-                double pulse = 0.8 + 0.2 * Math.sin(2.0 * Math.PI * 25.0 * time);
-                double decay = Math.exp(-2.5 * (i / (double) totalSamples));
-                buffer[i] = (byte) (rumble * pulse * decay * 115.0);
-            }
-
-            playPcm8(sampleRate, buffer);
-        } catch (Exception ignored) {}
-    }
 
     private void generateMowerKillTone() {
         try {
@@ -287,12 +251,7 @@ public class AudioManager {
      */
     public void playShovelSound() {
         if (!sfxEnabled) return;
-        soundPool.submit(() -> {
-            boolean played = playAudioFile("src/main/resources/assets/sounds/shovel.wav");
-            if (!played) {
-                generateShovelTone();
-            }
-        });
+        playFileAsync("src/main/resources/assets/sounds/shovel.wav");
     }
 
     /**
@@ -303,25 +262,6 @@ public class AudioManager {
         soundPool.submit(this::generateGoldenShovelTone);
     }
 
-    private void generateShovelTone() {
-        try {
-            float sampleRate = 44100f;
-            int durationMs = 180;
-            int totalSamples = (int) (sampleRate * (durationMs / 1000f));
-            byte[] buffer = new byte[totalSamples];
-
-            for (int i = 0; i < totalSamples; i++) {
-                double time = i / (double) sampleRate;
-                double noise = (Math.random() * 2.0 - 1.0) * 0.45;
-                double clang = Math.sin(2.0 * Math.PI * 460.0 * time) * 0.35 +
-                               Math.sin(2.0 * Math.PI * 880.0 * time) * 0.2;
-                double decay = Math.exp(-12.0 * (i / (double) totalSamples));
-                buffer[i] = (byte) ((noise + clang) * decay * 110.0);
-            }
-
-            playPcm8(sampleRate, buffer);
-        } catch (Exception ignored) {}
-    }
 
     private void generateGoldenShovelTone() {
         try {
@@ -351,12 +291,7 @@ public class AudioManager {
 
     public void playFreezeSound() {
         if (!sfxEnabled) return;
-        soundPool.submit(() -> {
-            boolean played = playAudioFile("src/main/resources/assets/sounds/frozen.wav");
-            if (!played) {
-                generateFreezeTone();
-            }
-        });
+        playFileAsync("src/main/resources/assets/sounds/frozen.wav");
     }
 
     /**
@@ -417,29 +352,6 @@ public class AudioManager {
         } catch (Exception ignored) {}
     }
 
-    private void generateFreezeTone() {
-        try {
-            float sampleRate = 44100f;
-            int durationMs = 600;
-            int totalSamples = (int) (sampleRate * (durationMs / 1000f));
-            byte[] buffer = new byte[totalSamples];
-
-            for (int i = 0; i < totalSamples; i++) {
-                double time = i / (double) sampleRate;
-                double sweep = 1.0 - (i / (double) totalSamples) * 0.4;
-                // High crystalline bells + resonant ice crack
-                double wave = Math.sin(2.0 * Math.PI * 2200.0 * sweep * time) * 0.35 +
-                              Math.sin(2.0 * Math.PI * 3300.0 * sweep * time) * 0.25 +
-                              Math.sin(2.0 * Math.PI * 4400.0 * sweep * time) * 0.15 +
-                              Math.sin(2.0 * Math.PI * 880.0 * time) * 0.25;
-                double shimmer = 0.85 + 0.15 * Math.sin(2.0 * Math.PI * 28.0 * time);
-                double decay = Math.exp(-4.5 * (i / (double) totalSamples));
-                buffer[i] = (byte) (wave * shimmer * decay * 110.0);
-            }
-
-            playPcm8(sampleRate, buffer);
-        } catch (Exception ignored) {}
-    }
 
     /**
      * Tổng hợp sóng sin âm thanh 'ting' trong trẻo với tần số nâng cao theo combo.
@@ -467,28 +379,6 @@ public class AudioManager {
         } catch (Exception ignored) {}
     }
 
-    /**
-     * Sóng âm ngân vang cao cấp cho Kim Cương.
-     */
-    private void generateDiamondTone() {
-        try {
-            float sampleRate = 44100f;
-            int durationMs = 350;
-            int totalSamples = (int) (sampleRate * (durationMs / 1000f));
-            byte[] buffer = new byte[totalSamples];
-
-            for (int i = 0; i < totalSamples; i++) {
-                double time = i / (double) sampleRate;
-                double wave = Math.sin(2.0 * Math.PI * 2093.0 * time) * 0.5 + // C7
-                              Math.sin(2.0 * Math.PI * 2637.0 * time) * 0.3 + // E7
-                              Math.sin(2.0 * Math.PI * 3136.0 * time) * 0.2;  // G7
-                double decay = Math.exp(-8.0 * (i / (double) totalSamples));
-                buffer[i] = (byte) (wave * decay * 110.0);
-            }
-
-            playPcm8(sampleRate, buffer);
-        } catch (Exception ignored) {}
-    }
 
     private void generateChimeTone(float freq1, float freq2, int durationMs) {
         try {
@@ -512,14 +402,14 @@ public class AudioManager {
      * Phát nhạc thắng màn chơi (Victory).
      */
     public void playWinMusic() {
-        playOutcomeMusic(WIN_MUSIC_SOUND, true);
+        playOutcomeMusic(WIN_MUSIC_SOUND);
     }
 
     /**
      * Phát nhạc thua màn chơi (Game Over).
      */
     public void playLoseMusic() {
-        playOutcomeMusic(LOSE_MUSIC_SOUND, false);
+        playOutcomeMusic(LOSE_MUSIC_SOUND);
     }
 
     /**
@@ -539,18 +429,14 @@ public class AudioManager {
         }
     }
 
-    private void playOutcomeMusic(String path, boolean isWin) {
+    private void playOutcomeMusic(String path) {
         if (!sfxEnabled) return;
         final int token;
         synchronized (outcomeLock) {
             stopOutcomeMusic();
             token = ++outcomePlaybackToken;
         }
-        soundPool.submit(() -> {
-            if (!playStoppableAudioFile(path, token)) {
-                generateOutcomeTone(isWin);
-            }
-        });
+        soundPool.submit(() -> playStoppableAudioFile(path, token));
     }
 
     private boolean playStoppableAudioFile(String path, int token) {
@@ -600,41 +486,13 @@ public class AudioManager {
         }
     }
 
-    private void generateOutcomeTone(boolean isWin) {
-        float[] notes = isWin
-                ? new float[]{523.25f, 659.25f, 783.99f, 1046.50f}
-                : new float[]{392.00f, 369.99f, 349.23f, 293.66f};
-        try {
-            float sampleRate = 44100f;
-            int durationMs = isWin ? 700 : 850;
-            int totalSamples = (int) (sampleRate * (durationMs / 1000f));
-            byte[] buffer = new byte[totalSamples];
-            int samplesPerNote = totalSamples / notes.length;
-
-            for (int i = 0; i < totalSamples; i++) {
-                int idx = Math.min(i / samplesPerNote, notes.length - 1);
-                float freq = notes[idx];
-                double time = i / (double) sampleRate;
-                double wave = Math.sin(2.0 * Math.PI * freq * time) * 0.65;
-                int local = i % samplesPerNote;
-                double decay = Math.exp(-3.5 * (local / (double) samplesPerNote));
-                buffer[i] = (byte) (wave * decay * 105.0);
-            }
-
-            playPcm8(sampleRate, buffer);
-        } catch (Exception ignored) {}
-    }
 
     /**
      * Phát âm thanh nổ bom CherryBomb.
      */
     public void playCherryBombSound() {
         if (!sfxEnabled) return;
-        soundPool.submit(() -> {
-            if (!playAudioFile(CHERRY_BOMB_SOUND)) {
-                generateCherryBombTone();
-            }
-        });
+        playFileAsync(CHERRY_BOMB_SOUND);
     }
 
     /**
@@ -642,9 +500,9 @@ public class AudioManager {
      * Giới hạn tần suất (throttle) để tránh vỡ tiếng khi nhiều đạn trúng cùng lúc.
      */
     public void playPeaHitSound(boolean isFreeze) {
-        playThrottledSound(SPLAT_SOUNDS, lastPeaHitTime, PEA_HIT_THROTTLE_MS, this::generatePeaHitTone);
+        playThrottledSound(SPLAT_SOUNDS, lastPeaHitTime, PEA_HIT_THROTTLE_MS);
         if (isFreeze) {
-            playThrottledSound(SNOW_PEA_SPARKLE_SOUNDS, lastFreezeHitTime, FREEZE_HIT_THROTTLE_MS, null);
+            playThrottledSound(SNOW_PEA_SPARKLE_SOUNDS, lastFreezeHitTime, FREEZE_HIT_THROTTLE_MS);
         }
     }
 
@@ -652,14 +510,14 @@ public class AudioManager {
      * Phát âm thanh khi ShooterZombie ném đá về phía cây.
      */
     public void playZombieThrowSound() {
-        playThrottledSound(THROW_SOUNDS, lastThrowTime, THROW_THROTTLE_MS, null);
+        playThrottledSound(THROW_SOUNDS, lastThrowTime, THROW_THROTTLE_MS);
     }
 
     /**
      * Phát âm thanh khi đá của ShooterZombie va trúng cây.
      */
     public void playRockHitPlantSound() {
-        playThrottledSound(ROCK_HIT_SOUNDS, lastRockHitTime, ROCK_HIT_THROTTLE_MS, this::generatePeaHitTone);
+        playThrottledSound(ROCK_HIT_SOUNDS, lastRockHitTime, ROCK_HIT_THROTTLE_MS);
     }
 
     /**
@@ -667,74 +525,31 @@ public class AudioManager {
      */
     public void playChomperBiteSound() {
         if (!sfxEnabled) return;
-        soundPool.submit(() -> {
-            if (!playAudioFile(CHOMPER_BITE_SOUND)) {
-                generateMowerKillTone();
-            }
-        });
+        playFileAsync(CHOMPER_BITE_SOUND);
     }
 
     /**
      * Phát âm thanh khi Zombie đứng gặm Plant.
      */
     public void playZombieChompSound() {
-        playThrottledSound(ZOMBIE_CHOMP_SOUNDS, lastChompTime, CHOMP_THROTTLE_MS, null);
+        playThrottledSound(ZOMBIE_CHOMP_SOUNDS, lastChompTime, CHOMP_THROTTLE_MS);
     }
 
-    private void playThrottledSound(String[] paths, AtomicLong lastTime, long throttleMs, Runnable fallback) {
+    private void playFileAsync(String path) {
+        soundPool.submit(() -> playAudioFile(path));
+    }
+
+    private void playThrottledSound(String[] paths, AtomicLong lastTime, long throttleMs) {
         if (!sfxEnabled || paths == null || paths.length == 0) return;
         long now = System.currentTimeMillis();
         long prev = lastTime.get();
         if (now - prev >= throttleMs && lastTime.compareAndSet(prev, now)) {
             String chosenPath = paths[ThreadLocalRandom.current().nextInt(paths.length)];
-            soundPool.submit(() -> {
-                if (!playAudioFile(chosenPath) && fallback != null) {
-                    fallback.run();
-                }
-            });
+            playFileAsync(chosenPath);
         }
     }
 
-    private void generateCherryBombTone() {
-        try {
-            float sampleRate = 44100f;
-            int durationMs = 550;
-            int totalSamples = (int) (sampleRate * (durationMs / 1000f));
-            byte[] buffer = new byte[totalSamples];
 
-            for (int i = 0; i < totalSamples; i++) {
-                double time = i / (double) sampleRate;
-                double progress = i / (double) totalSamples;
-                double boom = Math.sin(2.0 * Math.PI * (95.0 - 45.0 * progress) * time) * 0.55;
-                double noise = (Math.random() * 2.0 - 1.0) * 0.65;
-                double decay = Math.exp(-5.0 * progress);
-                buffer[i] = (byte) ((boom + noise) * decay * 120.0);
-            }
-
-            playPcm8(sampleRate, buffer);
-        } catch (Exception ignored) {}
-    }
-
-    private void generatePeaHitTone() {
-        try {
-            float sampleRate = 44100f;
-            int durationMs = 75;
-            int totalSamples = (int) (sampleRate * (durationMs / 1000f));
-            byte[] buffer = new byte[totalSamples];
-
-            for (int i = 0; i < totalSamples; i++) {
-                double time = i / (double) sampleRate;
-                double progress = i / (double) totalSamples;
-                double freq = 320.0 - 160.0 * progress;
-                double wave = Math.sin(2.0 * Math.PI * freq * time) * 0.6 +
-                              (Math.random() * 2.0 - 1.0) * 0.4;
-                double decay = Math.exp(-14.0 * progress);
-                buffer[i] = (byte) (wave * decay * 105.0);
-            }
-
-            playPcm8(sampleRate, buffer);
-        } catch (Exception ignored) {}
-    }
 
     private boolean playAudioFile(String path) {
         CachedSound cached = loadCachedSound(path);

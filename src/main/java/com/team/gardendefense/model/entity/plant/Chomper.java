@@ -6,12 +6,17 @@ import com.team.gardendefense.system.AudioManager;
 import com.team.gardendefense.utils.Constants;
 import java.awt.Graphics2D;
 
+/** Cây ăn thịt: đớp nuốt chửng 1 zombie ở gần, sau đó phải nhai một lúc mới đớp tiếp được. */
 public class Chomper extends Plant {
-    private int state = 0; // 0 = idle, 1 = biting, 2 = chewing, 3 = swallowing
-    private int biteTimer = 0;
+    private enum State { IDLE, BITING, CHEWING, SWALLOWING }
+
+    private static final int BITE_HIT_FRAME = 13;  // Khung hình miệng khép lại
+    private static final int BITE_DURATION = 25;
+    private static final int SWALLOW_DURATION = 20;
+
+    private State state = State.IDLE;
+    private int stateTimer = 0;
     private Monster biteTarget = null;
-    private int chewTimer = 0;
-    private final int MAX_CHEW_TIME = 420; // ~7 seconds chewing
 
     public Chomper(int col, int row) {
         super(col, row, Constants.HP_CHOMPER, "Chomper.png");
@@ -25,98 +30,88 @@ public class Chomper extends Plant {
 
     @Override
     public void update(GameManager gm) {
-        if (state == 1) { // Biting: lunging forward with mouth opening
-            biteTimer++;
-            // Nếu con mồi đã chết hoặc bị tiêu diệt trước khi táp, hủy cắn quay về nghỉ
-            if (biteTarget != null && (biteTarget.isDead() || (gm != null && !gm.getZombies().contains(biteTarget)))) {
-                state = 0;
-                biteTarget = null;
+        stateTimer++;
+        switch (state) {
+            case IDLE:
+                findTarget(gm);
+                break;
+            case BITING:
+                updateBite(gm);
+                break;
+            case CHEWING:
+                if (stateTimer >= Constants.CHEW_TIME_CHOMPER) {
+                    changeState(State.SWALLOWING);
+                }
+                break;
+            case SWALLOWING:
+                if (stateTimer >= SWALLOW_DURATION) {
+                    changeState(State.IDLE);
+                }
+                break;
+        }
+    }
+
+    private void findTarget(GameManager gm) {
+        for (Monster zombie : gm.getZombies()) {
+            if (!zombie.isDead() && isInRange(zombie, Constants.RANGE_CHOMPER)) {
+                biteTarget = zombie;
+                changeState(State.BITING);
                 return;
             }
-            // At tick 13 (mouth snaps shut), deal damage and consume target
-            if (biteTimer == 13) {
-                if (biteTarget != null && !biteTarget.isDead()) {
-                    biteTarget.takeDamage(1800);
-                    AudioManager.getInstance().playChomperBiteSound();
-                    state = 2; // Transition to chewing
-                    chewTimer = MAX_CHEW_TIME;
-                }
-            }
-            if (biteTimer >= 25) {
-                if (state == 1) { // Target moved away or died before snap
-                    state = 0;
-                    biteTarget = null;
-                }
-            }
+        }
+    }
+
+    private void updateBite(GameManager gm) {
+        // Zombie chết hoặc biến mất trước khi kịp đớp thì thôi
+        if (biteTarget.isDead() || !gm.getZombies().contains(biteTarget)) {
+            changeState(State.IDLE);
             return;
         }
-
-        if (state == 2) { // Chewing: digesting with mouth closed and belly bobbing
-            chewTimer--;
-            if (chewTimer <= 20) {
-                state = 3; // Swallowing
-                biteTimer = 0;
-            }
-            return;
+        if (stateTimer == BITE_HIT_FRAME) {
+            biteTarget.takeDamage(Constants.DMG_CHOMPER);
+            AudioManager.getInstance().playChomperBiteSound();
+            changeState(State.CHEWING);
+        } else if (stateTimer >= BITE_DURATION) {
+            changeState(State.IDLE);
         }
+    }
 
-        if (state == 3) { // Swallowing: gulping down and burping before returning to idle
-            biteTimer++;
-            if (biteTimer >= 20) {
-                state = 0; // Return to idle
-                biteTarget = null;
-            }
-            return;
-        }
-
-        // Idle state: search for closest active zombie in 3x3 range
-        for (Monster zombie : gm.getZombies()) {
-            if (isInRange(zombie, Constants.RANGE_CHOMPER)) {
-                if (!zombie.isDead()) {
-                    biteTarget = zombie;
-                    state = 1;
-                    biteTimer = 0;
-                    break;
-                }
-            }
+    private void changeState(State newState) {
+        state = newState;
+        stateTimer = 0;
+        if (newState == State.IDLE) {
+            biteTarget = null;
         }
     }
 
     @Override
     protected String animationClip() {
-        if (state == 1) return "bite";
-        if (state == 2) return "chew";
-        if (state == 3) return "swallow";
-        return "idle";
+        switch (state) {
+            case BITING: return "bite";
+            case CHEWING: return "chew";
+            case SWALLOWING: return "swallow";
+            default: return "idle";
+        }
     }
 
     @Override
     protected double animationTime() {
-        if (state == 1) return biteTimer;
-        if (state == 2) return (MAX_CHEW_TIME - chewTimer);
-        if (state == 3) return biteTimer;
-        return animationTicks;
+        return state == State.IDLE ? animationTicks : stateTimer;
     }
 
     @Override
     public void draw(Graphics2D g) {
-        if (animation != null) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            int cx = x + Constants.TILE_SIZE / 2;
-            if (direction == 3) {
-                g2.translate(2.0 * cx, 0);
-                g2.scale(-1, 1);
-            }
-            animation.draw(g2, x, y - 9, 0.82f, animationClip(), animationTime(), animationTicks, false);
-            g2.dispose();
-            if (health < maxHealth) {
-                g.setColor(java.awt.Color.RED);
-                g.fillRect(x, y - 5, Constants.TILE_SIZE, 4);
-                g.setColor(java.awt.Color.GREEN);
-                g.fillRect(x, y - 5, (int)(Constants.TILE_SIZE * ((float)health / maxHealth)), 4);
-            }
+        if (animation == null) {
+            super.draw(g);
             return;
         }
-        super.draw(g);
+        Graphics2D g2 = (Graphics2D) g.create();
+        if (direction == DIR_LEFT) {
+            int cx = x + Constants.TILE_SIZE / 2;
+            g2.translate(2.0 * cx, 0);
+            g2.scale(-1, 1);
+        }
+        animation.draw(g2, x, y - 9, 0.82f, animationClip(), animationTime(), animationTicks, false);
+        g2.dispose();
     }
 }

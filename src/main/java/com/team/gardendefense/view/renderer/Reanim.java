@@ -27,7 +27,7 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
 
-/** Renders the part-by-part animation data already shipped with the game. */
+/** Đọc file .reanim (hoạt ảnh ghép từng bộ phận) và vẽ cây/zombie theo từng khung hình. */
 public final class Reanim {
     private static final Logger LOGGER = Logger.getLogger(Reanim.class.getName());
     private static final Map<String, Reanim> CACHE = new HashMap<>();
@@ -93,7 +93,7 @@ public final class Reanim {
             throw new IllegalArgumentException("Missing animation: " + fileName);
         }
 
-        // PopCap's .reanim files are XML fragments without a document root.
+        // File .reanim là XML nhưng không có thẻ gốc, nên phải bọc thêm một thẻ bên ngoài
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
         factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
@@ -130,8 +130,7 @@ public final class Reanim {
         findClip("chew", "anim_chew");
         findClip("swallow", "anim_swallow");
         findClip("explode", "anim_explode");
-        // PopCap's PeaShooter and SnowPea reanim files store the full idle (stem + head)
-        // under anim_full_idle, whereas anim_idle only contains the stem track.
+        // Với cây đậu, anim_idle chỉ có thân; anim_full_idle mới có cả thân và đầu
         if (fileName.equals("PeaShooter.reanim") || fileName.equals("SnowPea.reanim")
                 || fileName.equals("PeaShooterSingle.reanim")) {
             findClip("idle", "anim_full_idle");
@@ -188,18 +187,6 @@ public final class Reanim {
         return (int) Math.round(frames * (double) Constants.FPS / fps);
     }
 
-    public double durationSeconds(String clipName) {
-        Clip clip = clips.get(clipName);
-        if (clip == null) return 0.0;
-        int frames = clip.end - clip.start;
-        return frames / (double) fps;
-    }
-
-    public boolean hasClip(String clipName) {
-        return clips.containsKey(clipName);
-    }
-
-    /** Draws an 80x80 plant rig in a tile, or a 100x120 zombie rig at a waypoint. */
     public boolean draw(Graphics2D graphics, float x, float y, float scale, String clipName,
                         double elapsedTicks, boolean zombie) {
         return draw(graphics, x, y, scale, clipName, elapsedTicks, elapsedTicks, zombie, false, false);
@@ -210,7 +197,7 @@ public final class Reanim {
         return draw(graphics, x, y, scale, clipName, elapsedTicks, elapsedTicks, zombie, hideArm, hideHead);
     }
 
-    /** Draws with separate action clock and background idle clock (keeps stem swaying during shoot). */
+    /** actionTicks dùng cho động tác (bắn, cắn...), idleTicks dùng cho phần thân vẫn đung đưa. */
     public boolean draw(Graphics2D graphics, float x, float y, float scale, String clipName,
                         double actionTicks, double idleTicks, boolean zombie) {
         return draw(graphics, x, y, scale, clipName, actionTicks, idleTicks, zombie, false, false);
@@ -249,8 +236,7 @@ public final class Reanim {
         int idleSecond = idleClip != null ? idleClip.start + (((int) idlePhase + 1) % idleLen) : 0;
         double idleBlend = idlePhase - Math.floor(idlePhase);
 
-        // Compute stem sway offset if shoot animation is active on a plant with a swaying stem (e.g. Peashooter, SnowPea).
-        // Find the actual neck track (stalk_top) so the head and neck stay attached with zero drift.
+        // Khi đang bắn, đầu phải đi theo cổ đang đung đưa để không bị lệch khỏi thân
         double swayX = 0;
         double swayY = 0;
         Track stemTrack = findTrack("stalk_top");
@@ -265,7 +251,7 @@ public final class Reanim {
             swayY = curStemY - baseStem.y;
         }
 
-        // Smooth cross-fade transition factor at the start and end of shooting to eliminate any sudden snap
+        // Chuyển dần sang động tác bắn trong 3 khung hình đầu và cuối để không bị giật
         double blendWeight = 1.0;
         if ("shoot".equals(clipName)) {
             int duration = durationTicks("shoot");
@@ -290,8 +276,7 @@ public final class Reanim {
                 Pose b = track.poses[second];
                 double trackBlend = blend;
 
-                // When playing an action clip (like shoot) that only animates head parts,
-                // fallback to the idle clip for body parts (like stem/leaves) so they remain visible and sway.
+                // Động tác bắn chỉ có phần đầu, các bộ phận khác (thân, lá) lấy từ động tác đứng yên
                 boolean isActionPart = (a.visible && a.image != null);
                 if (!isActionPart && idleClip != null && clip != idleClip) {
                     if (idleLen > 0) {
@@ -317,7 +302,7 @@ public final class Reanim {
                     double kx = lerpAngle(a.kx, b.kx, trackBlend);
                     double ky = lerpAngle(a.ky, b.ky, trackBlend);
 
-                    // If this is a head part during shoot, attach it to the swaying neck and cross-fade smoothly with idle
+                    // Phần đầu khi bắn: lấy tư thế đứng yên cộng thêm độ giật lùi của động tác bắn
                     if (isActionPart && "shoot".equals(clipName) && idleClip != null && idleLen > 0) {
                         Pose ia = track.poses[idleFirst];
                         Pose ib = track.poses[idleSecond];
@@ -333,7 +318,6 @@ public final class Reanim {
                             double idleKx = lerpAngle(ia.kx, ib.kx, idleBlend);
                             double idleKy = lerpAngle(ia.ky, ib.ky, idleBlend);
 
-                            // Anchor head parts directly to the idle base pose plus recoil delta
                             px = idlePx + partRecoilX * blendWeight;
                             py = idlePy + partRecoilY * blendWeight;
                             sx = lerp(idleSx, sx, blendWeight);
@@ -345,7 +329,7 @@ public final class Reanim {
                             py = py + swayY;
                         }
                     } else if (!isActionPart && "shoot".equals(clipName) && ("stalk_top".equals(track.name) || "anim_stem".equals(track.name))) {
-                        // When head recoils during shoot, let the neck (stalk_top) flex naturally with the head
+                        // Cổ cây cũng giật theo đầu khi bắn
                         Track faceTrack = findTrack("anim_face");
                         if (faceTrack != null && clip != null && clip.start < faceTrack.poses.length) {
                             Pose headStart = faceTrack.poses[clip.start];

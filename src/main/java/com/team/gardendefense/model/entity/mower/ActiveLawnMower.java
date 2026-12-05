@@ -17,14 +17,18 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * - Có hoạt ảnh khung xương (Reanim) cuộn bánh, rung động cơ, khói xả và mảnh cỏ văng.
  */
 public class ActiveLawnMower {
-    public float x, y;
-    public int row;
-    public float startX;
-    public float endX;
-    public float speed;
-    public int elapsedTicks = 0;
+    private float x, y;
+    private int row;
+    private float startX;
+    private float endX;
+    private float speed;
+    private int elapsedTicks = 0;
     public static final int TOTAL_TICKS = 210; // 3.5 giây * 60 FPS = 210 ticks
-    public boolean finished = false;
+    private boolean finished = false;
+
+    public boolean isFinished() {
+        return finished;
+    }
 
     private Image mowerImg;
     private Image bodyImg;

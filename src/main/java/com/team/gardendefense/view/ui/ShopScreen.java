@@ -1,6 +1,7 @@
 package com.team.gardendefense.view.ui;
 
 import com.team.gardendefense.controller.GameManager;
+import com.team.gardendefense.system.ShopItem;
 import com.team.gardendefense.system.ShopManager;
 import com.team.gardendefense.system.WalletManager;
 import com.team.gardendefense.utils.Constants;
@@ -8,45 +9,18 @@ import com.team.gardendefense.utils.ImageLoader;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
-import java.util.ArrayList;
-import java.util.List;
 
-/**
- * Giao diện Cửa hàng Meta Shop mua Pet, vật phẩm bổ trợ và bản đồ giải trí.
- */
+/** Màn hình cửa hàng: mua pet và các vật phẩm hỗ trợ bằng xu. */
 public class ShopScreen {
     private final GameManager gm;
     public Rectangle btnBack = new Rectangle(50, 40, 120, 42);
 
-    public static class ShopItem {
-        public String id;
-        public String name;
-        public String desc;
-        public int price;
-        public Rectangle cardRect;
-        public Rectangle btnBuyRect;
-        public Rectangle hoverRect;
-        public String iconEmoji;
-
-        public ShopItem(String id, String name, String desc, int price, String iconEmoji) {
-            this.id = id;
-            this.name = name;
-            this.desc = desc;
-            this.price = price;
-            this.iconEmoji = iconEmoji;
-        }
-    }
-
-    private final List<ShopItem> items = new ArrayList<>();
-    public List<ShopItem> getItems() { return items; }
+    private final ShopItem[] items = ShopItem.values();
+    // Vùng bấm của từng món hàng, tính lại mỗi lần vẽ theo kích thước cửa sổ
+    private final Rectangle[] itemRects = new Rectangle[items.length];
     private String noticeMsg = "";
     private int noticeTimer = 0;
     private Color noticeColor = Color.GREEN;
-    private Image mowerShopImg;
-    private Image chocolateImg;
-    private Image iceShroomImg;
-    private Image shovelImg;
-    private Image snailImg;
     private Image btnBackImg;
     private Image shopStallImg;
     private Image shopBackgroundImg;
@@ -59,11 +33,6 @@ public class ShopScreen {
 
     public ShopScreen(GameManager gm) {
         this.gm = gm;
-        this.mowerShopImg = ImageLoader.getImage("src/main/resources/assets/images/icon_roofcleaner.png");
-        this.chocolateImg = ImageLoader.getImage("src/main/resources/assets/images/chocolate.png");
-        this.iceShroomImg = ImageLoader.getImage("src/main/resources/assets/reanim/IceShroom_head.png");
-        this.shovelImg = ImageLoader.getImage("src/main/resources/assets/images/Shovel_hi_res.png");
-        this.snailImg = ImageLoader.getImage("src/main/resources/assets/reanim/Stinky_turn1.png");
         this.btnBackImg = ImageLoader.getImage("src/main/resources/assets/images/back_button_quay_lai.png");
         this.shopStallImg = ImageLoader.getImage("src/main/resources/assets/images/shopstall.png");
         this.shopBackgroundImg = ImageLoader.getImage("src/main/resources/assets/images/shopbackground.png");
@@ -75,11 +44,6 @@ public class ShopScreen {
                 new Color(18, 12, 8, 170));
         this.shopCommentsImg = ImageLoader.getImage("src/main/resources/assets/images/shopcomments.png");
 
-        items.add(new ShopItem("snail", "Pet Ốc Sên Stinky", "Tự động bò nhặt xu và mặt trời rơi trên sân", ShopManager.PRICE_PET_SNAIL, "SNAIL"));
-        items.add(new ShopItem("chocolate", "Kẹo Chocolate", "Tăng 250% tốc độ bò của Pet trong 3 phút", ShopManager.PRICE_CHOCOLATE, "CHOCO"));
-        items.add(new ShopItem("lawnmower", "Xe Cắt Cỏ Càn Quét", "Kích hoạt phóng xe cắt cỏ càn quét toàn bộ 1 hàng ngang", ShopManager.PRICE_LAWN_MOWER, "MOWER"));
-        items.add(new ShopItem("iceshroom", "Bùa Đóng Băng", "Đóng băng và làm chậm toàn sân đấu trong 5 giây", ShopManager.PRICE_ICE_SHROOM, "ICE"));
-        items.add(new ShopItem("shovel", "Xẻng Vàng", "Đào thu hồi cây được hoàn trả 50% số Mặt trời (dùng theo lượt)", ShopManager.PRICE_GOLDEN_SHOVEL, "SHOVEL"));
     }
 
     public void update() {
@@ -175,28 +139,26 @@ public class ShopScreen {
         int[] boardY = {197, 197, 197, 466, 466};
         int boardW = Math.round(202 * layoutScale);
         int boardH = Math.round(116 * layoutScale);
-        WalletManager.SaveData data = wm.getData();
         ShopItem hoveredItem = null;
 
-        for (int i = 0; i < items.size(); i++) {
-            ShopItem item = items.get(i);
+        for (int i = 0; i < items.length; i++) {
+            ShopItem item = items[i];
             int cx = stallX + Math.round(boardX[i] * layoutScale);
             int cy = stallY + Math.round(boardY[i] * layoutScale);
-            item.cardRect = new Rectangle(cx, cy, boardW, boardH);
-            boolean isOwned = item.id.equals("snail") && data.hasPetSnail;
+            boolean isOwned = item.isBuyOnce() && wm.getItemCount(item) > 0;
             Dimension iconSize = getProductIconSize(item, layoutScale);
             int iconX = cx + (boardW - iconSize.width) / 2;
             int iconY = cy - iconSize.height - Math.round(5 * layoutScale);
-            item.hoverRect = new Rectangle(cx, iconY, boardW, cy + boardH - iconY);
-            item.btnBuyRect = isOwned ? null : item.hoverRect;
-            if (item.hoverRect.contains(gm.mouseX, gm.mouseY)) {
+            itemRects[i] = new Rectangle(cx, iconY, boardW, cy + boardH - iconY);
+            boolean hovered = itemRects[i].contains(gm.mouseX, gm.mouseY);
+            if (hovered) {
                 hoveredItem = item;
             }
 
             g.setColor(new Color(35, 25, 16, 75));
             g.fillOval(iconX + Math.round(8 * layoutScale), cy - Math.round(9 * layoutScale),
                     iconSize.width - Math.round(16 * layoutScale), Math.max(2, Math.round(10 * layoutScale)));
-            drawProductIcon(g, item, iconX, iconY, iconSize.width, iconSize.height, layoutScale);
+            drawProductIcon(g, item, iconX, iconY, iconSize.width, iconSize.height);
 
             if (priceTagBoardImg != null) {
                 g.drawImage(priceTagBoardImg, cx, cy, boardW, boardH, null);
@@ -207,8 +169,8 @@ public class ShopScreen {
                 g.drawRoundRect(cx, cy, boardW, boardH, 12, 12);
             }
 
-            boolean canBuy = wm.canAfford(item.price);
-            if (item.btnBuyRect != null && item.btnBuyRect.contains(gm.mouseX, gm.mouseY)) {
+            boolean canBuy = wm.canAfford(item.getPrice());
+            if (hovered && !isOwned) {
                 g.setColor(new Color(255, 255, 255, 100));
                 g.setStroke(new BasicStroke(Math.max(1f, 2f * layoutScale)));
                 g.drawRoundRect(cx + Math.round(4 * layoutScale), cy + Math.round(4 * layoutScale),
@@ -219,11 +181,11 @@ public class ShopScreen {
             int textCenterX = cx + boardW / 2;
             g.setColor(new Color(69, 43, 26));
             g.setFont(new Font("Arial", Font.BOLD, Math.max(10, Math.round(13 * layoutScale))));
-            drawCenteredString(g, getBoardItemName(item), textCenterX, cy + Math.round(52 * layoutScale));
+            drawCenteredString(g, item.getShortName(), textCenterX, cy + Math.round(52 * layoutScale));
 
             g.setFont(new Font("Arial", Font.BOLD, Math.max(12, Math.round(18 * layoutScale))));
             g.setColor(canBuy ? new Color(42, 91, 48) : new Color(100, 53, 38));
-            String priceText = "$ " + String.format(java.util.Locale.US, "%,d", item.price);
+            String priceText = "$ " + String.format(java.util.Locale.US, "%,d", item.getPrice());
             drawCenteredString(g, priceText, textCenterX, cy + Math.round(78 * layoutScale));
 
             if (isOwned) {
@@ -234,7 +196,7 @@ public class ShopScreen {
         }
 
         if (hoveredItem != null && shopCommentsImg != null) {
-            drawShopComments(g, hoveredItem, data, daveX, daveY, scale);
+            drawShopComments(g, hoveredItem, daveX, daveY, scale);
         }
         drawShopTitle(g, sw, sh, scale);
     }
@@ -263,7 +225,7 @@ public class ShopScreen {
                 y + paddingY + metrics.getAscent());
     }
 
-    private void drawShopComments(Graphics2D g, ShopItem item, WalletManager.SaveData data,
+    private void drawShopComments(Graphics2D g, ShopItem item,
                                   int daveX, int daveY, float scale) {
         int width = Math.min(Math.round(380 * scale), Math.round(gm.getScreenWidth() * 0.42f));
         int height = Math.round(width * 0.75f);
@@ -276,14 +238,14 @@ public class ShopScreen {
         int textWidth = width - Math.round(132 * scale);
         g.setColor(new Color(65, 43, 30));
         g.setFont(new Font("Arial", Font.BOLD, Math.max(12, Math.round(15 * scale))));
-        textY = drawWrappedText(g, item.name, textX, textY, textWidth);
+        textY = drawWrappedText(g, item.getName(), textX, textY, textWidth);
 
         g.setFont(new Font("Arial", Font.PLAIN, Math.max(11, Math.round(13 * scale))));
-        textY = drawWrappedText(g, item.desc, textX, textY + Math.round(5 * scale), textWidth);
+        textY = drawWrappedText(g, item.getDescription(), textX, textY + Math.round(5 * scale), textWidth);
 
         g.setFont(new Font("Arial", Font.BOLD, Math.max(11, Math.round(13 * scale))));
         g.setColor(new Color(42, 91, 48));
-        drawWrappedText(g, "Số lượng hiện có: x" + getItemCount(item, data),
+        drawWrappedText(g, "Số lượng hiện có: x" + WalletManager.getInstance().getItemCount(item),
                 textX, textY + Math.round(7 * scale), textWidth);
     }
 
@@ -353,59 +315,15 @@ public class ShopScreen {
                 drawWidth, drawHeight, null);
     }
 
-    private int getItemCount(ShopItem item, WalletManager.SaveData data) {
-        switch (item.id) {
-            case "snail": return data.hasPetSnail ? 1 : 0;
-            case "chocolate": return data.chocolateCount;
-            case "lawnmower": return data.lawnMowerBackupCount;
-            case "iceshroom": return data.iceShroomBlastCount;
-            case "shovel": return data.goldenShovelCount;
-            default: return 0;
-        }
-    }
-
-    private String getBoardItemName(ShopItem item) {
-        switch (item.id) {
-            case "snail": return "PET ỐC SÊN";
-            case "chocolate": return "KẸO CHOCOLATE";
-            case "lawnmower": return "XE CẮT CỎ";
-            case "iceshroom": return "ĐÓNG BĂNG";
-            case "shovel": return "XẺNG";
-            default: return item.name;
-        }
-    }
-
     private Dimension getProductIconSize(ShopItem item, float scale) {
-        int width;
-        int height;
-        switch (item.id) {
-            case "snail": width = 104; height = 73; break;
-            case "chocolate": width = 62; height = 72; break;
-            case "lawnmower": width = 88; height = 68; break;
-            case "iceshroom": width = 92; height = 68; break;
-            case "shovel": width = 94; height = 101; break;
-            default: width = 72; height = 72; break;
-        }
-        return new Dimension(Math.round(width * scale), Math.round(height * scale));
+        return new Dimension(Math.round(item.getIconWidth() * scale), Math.round(item.getIconHeight() * scale));
     }
 
-    private void drawProductIcon(Graphics2D g, ShopItem item, int x, int y,
-                                 int width, int height, float scale) {
-        Image image = item.id.equals("snail") ? snailImg
-                : item.id.equals("chocolate") ? chocolateImg
-                : item.id.equals("lawnmower") ? mowerShopImg
-                : item.id.equals("iceshroom") ? iceShroomImg
-                : item.id.equals("shovel") ? shovelImg : null;
-        if (image == null) {
-            g.setColor(new Color(69, 43, 26));
-            g.setFont(new Font("Arial", Font.BOLD, Math.max(12, Math.round(30 * scale))));
-            FontMetrics metrics = g.getFontMetrics();
-            g.drawString(item.iconEmoji, x + (width - metrics.stringWidth(item.iconEmoji)) / 2,
-                    y + (height + metrics.getAscent()) / 2);
-            return;
+    private void drawProductIcon(Graphics2D g, ShopItem item, int x, int y, int width, int height) {
+        Image image = ImageLoader.getImage(item.getIconPath());
+        if (image != null) {
+            g.drawImage(image, x, y, width, height, null);
         }
-
-        g.drawImage(image, x, y, width, height, null);
     }
 
     private void drawCenteredString(Graphics2D g, String text, int centerX, int baseline) {
@@ -421,46 +339,26 @@ public class ShopScreen {
         ShopManager sm = ShopManager.getInstance();
         WalletManager wm = WalletManager.getInstance();
 
-        for (ShopItem item : items) {
-            if (item.btnBuyRect != null && item.btnBuyRect.contains(mX, mY)) {
-                if (!wm.canAfford(item.price)) {
-                    showNotice("Bạn không đủ tiền! Cần thêm $ " + (item.price - wm.getCoins()), Color.RED);
-                    return;
-                }
-
-                boolean success = false;
-                switch (item.id) {
-                    case "snail":
-                        success = sm.buyPetSnail();
-                        if (success && gm.petSnail == null) {
-                            gm.petSnail = new com.team.gardendefense.model.entity.pet.PetSnail(50, gm.getMapHeight() - 60);
-                        }
-                        break;
-                    case "chocolate":
-                        success = sm.buyChocolate();
-                        break;
-                    case "lawnmower":
-                        success = sm.buyLawnMower();
-                        break;
-                    case "iceshroom":
-                        success = sm.buyIceShroom();
-                        break;
-                    case "shovel":
-                        success = sm.buyGoldenShovel();
-                        break;
-                }
-
-                if (success) {
-                    String notice = "Đã mua thành công " + item.name + "!";
-                    if (item.id.equals("shovel")) {
-                        notice += " (Hiện có: x" + wm.getData().goldenShovelCount + ")";
-                    }
-                    showNotice(notice, Color.GREEN);
-                } else {
-                    showNotice("Không thể mua vật phẩm!", Color.YELLOW);
-                }
+        for (int i = 0; i < items.length; i++) {
+            ShopItem item = items[i];
+            boolean owned = item.isBuyOnce() && wm.getItemCount(item) > 0;
+            if (itemRects[i] == null || owned || !itemRects[i].contains(mX, mY)) {
+                continue;
+            }
+            if (!wm.canAfford(item.getPrice())) {
+                showNotice("Bạn không đủ tiền! Cần thêm $ " + (item.getPrice() - wm.getCoins()), Color.RED);
                 return;
             }
+            if (sm.buy(item)) {
+                if (item == ShopItem.PET_SNAIL) {
+                    gm.createPetSnailIfNeeded();
+                }
+                showNotice("Đã mua thành công " + item.getName() + "! (Hiện có: x"
+                        + wm.getItemCount(item) + ")", Color.GREEN);
+            } else {
+                showNotice("Không thể mua vật phẩm!", Color.YELLOW);
+            }
+            return;
         }
     }
 

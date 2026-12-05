@@ -2,6 +2,7 @@ package com.team.gardendefense.model.entity.coin;
 
 import com.team.gardendefense.controller.GameManager;
 import com.team.gardendefense.system.WalletManager;
+import com.team.gardendefense.utils.Constants;
 import com.team.gardendefense.utils.ImageLoader;
 
 import java.awt.AlphaComposite;
@@ -13,38 +14,31 @@ import java.awt.Rectangle;
 import java.util.Random;
 
 /**
- * Thực thể Coin/Diamond rớt trên sân:
- * 1. Spawn: Nảy parabol từ xác quái.
- * 2. Idle: Tồn tại 6 giây (360 frames); 2 giây cuối nhấp nháy mờ dần.
- * 3. Interaction: Hover hoặc Click để nhặt.
- * 4. Collect Motion: Bay mượt mà (Lerp) và thu nhỏ dần về biểu tượng Ví tiền ở góc màn hình.
+ * Đồng xu rơi trên sân. Khi mới rơi thì nảy lên, sau đó nằm yên 6 giây chờ nhặt
+ * (2 giây cuối nhấp nháy). Khi được nhặt thì bay về ví tiền ở góc màn hình.
  */
 public class Coin {
-    public enum State { SPAWNING, IDLE, COLLECTING }
+    private enum State { SPAWNING, IDLE, COLLECTING }
 
     private static final Random random = new Random();
 
-    public float x, y;
-    public CoinType type;
-    public State state = State.SPAWNING;
+    private float x, y;
+    private final CoinType type;
+    private State state = State.SPAWNING;
 
     // Vật lý nảy parabol
     private float vx, vy;
     private float groundY;
     private boolean hasBounced = false;
 
-    // Thời gian tồn tại (60 FPS: 360 frames = 6s, 240 frames = 4s)
     private int lifeTimer = 0;
-    public static final int TOTAL_LIFETIME = 360;
-    public static final int FADE_START_FRAME = 240;
 
     // Thu nhỏ và bay về UI
     private float targetUIX, targetUIY;
     private float scale = 1.0f;
     private boolean dead = false;
 
-    // Kích thước hiển thị cơ bản
-    private int baseSize = 36;
+    private final int baseSize;
     private Image sprite;
     private static Image glowImg;
 
@@ -58,14 +52,7 @@ public class Coin {
         this.vx = (random.nextFloat() * 4.0f) - 2.0f; // Văng sang trái/phải ngẫu nhiên
         this.vy = -7.0f - random.nextFloat() * 2.5f;   // Bắn vọt lên trên
 
-        if (type == CoinType.SILVER) {
-            baseSize = 36;
-        } else if (type == CoinType.GOLD) {
-            baseSize = 40;
-        } else if (type == CoinType.DIAMOND) {
-            baseSize = 44; // Kim cương to hơn một chút
-        }
-
+        this.baseSize = type.getSize();
         this.sprite = ImageLoader.getImage(type.getImagePath());
         if (glowImg == null) {
             glowImg = ImageLoader.getImage("src/main/resources/assets/images/CoinGlow.png");
@@ -100,7 +87,7 @@ public class Coin {
                 collect(gm);
             }
 
-            if (lifeTimer >= TOTAL_LIFETIME) {
+            if (lifeTimer >= Constants.COIN_LIFETIME) {
                 dead = true; // Despawn
             }
         } else if (state == State.COLLECTING) {
@@ -108,7 +95,7 @@ public class Coin {
             targetUIX = gm.getCoinBankTargetX();
             targetUIY = gm.getCoinBankTargetY();
 
-            // Bay mượt mà theo Lerp (nội suy phi tuyến)
+            // Càng xa thì bay càng nhanh, gần tới ví thì chậm lại
             float dx = targetUIX - x;
             float dy = targetUIY - y;
             float dist = (float) Math.hypot(dx, dy);
@@ -127,9 +114,14 @@ public class Coin {
         }
     }
 
-    /**
-     * Kích hoạt nhặt đồng xu.
-     */
+    public float getX() { return x; }
+    public float getY() { return y; }
+
+    public boolean isBeingCollected() {
+        return state == State.COLLECTING;
+    }
+
+    /** Bắt đầu cho đồng xu bay về ví. */
     public void collect(GameManager gm) {
         if (state == State.COLLECTING || dead) return;
         state = State.COLLECTING;
@@ -155,7 +147,7 @@ public class Coin {
         Graphics2D g2 = (Graphics2D) g.create();
 
         // 2 giây cuối: nhấp nháy báo hiệu sắp biến mất
-        if (state == State.IDLE && lifeTimer >= FADE_START_FRAME) {
+        if (state == State.IDLE && lifeTimer >= Constants.COIN_FADE_START) {
             int blink = (lifeTimer / 6) % 2;
             float alpha = (blink == 0) ? 0.35f : 1.0f;
             g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
@@ -196,9 +188,7 @@ public class Coin {
             g2.drawImage(sprite, drawX, drawY, spriteWidth, spriteHeight, null);
         } else {
             // Fallback vẽ hình tròn màu vàng/bạc nếu chưa load được ảnh
-            if (type == CoinType.SILVER) g2.setColor(new Color(192, 192, 192));
-            else if (type == CoinType.GOLD) g2.setColor(new Color(255, 215, 0));
-            else g2.setColor(new Color(100, 220, 255));
+            g2.setColor(type.getFallbackColor());
             g2.fillOval(drawX, drawY, drawSize, drawSize);
             g2.setColor(Color.WHITE);
             g2.drawOval(drawX, drawY, drawSize, drawSize);
