@@ -1,36 +1,35 @@
 package com.team.gardendefense.model.entity.projectile;
-import java.awt.Graphics2D;
+
 import com.team.gardendefense.utils.ImageLoader;
-import java.awt.Color;
+
 import java.awt.Rectangle;
 
+/** Đạn đậu do cây bắn ra. Đạn băng (freeze) làm chậm zombie. */
 public class Pea extends Projectile {
-    private float vx, vy;
-    private Color color;
+    private final boolean freeze;
 
-    public Pea(float startX, float startY, float targetX, float targetY, int damage, Color color, float speed, boolean isFreeze) {
-        this.x = startX; this.y = startY;
-        this.damage = damage; this.color = color;
-        this.isFreeze = isFreeze;
-        
-        float dx = targetX - startX;
-        float dy = targetY - startY;
-        float distance = (float) Math.sqrt(dx*dx + dy*dy);
-        if (distance == 0) distance = 1;
-        this.vx = (dx / distance) * speed;
-        this.vy = (dy / distance) * speed;
-        if (isFreeze) {
+    public Pea(float startX, float startY, float targetX, float targetY, int damage, float speed, boolean freeze) {
+        super(startX, startY, targetX, targetY, damage, speed);
+        this.freeze = freeze;
+        if (freeze) {
             this.image = ImageLoader.getImage("src/main/resources/assets/images/ProjectileSnowPea.png");
         } else {
             this.image = ImageLoader.getImage("src/main/resources/assets/images/ProjectilePea.png");
         }
     }
-    
+
     @Override
-    public void move() { x += vx; y += vy; }
+    public boolean isEnemy() {
+        return false;
+    }
+
     @Override
-    public void hit() { active = false; }
-    
+    public boolean isFreeze() {
+        return freeze;
+    }
+
     @Override
-    public Rectangle getBounds() { return new Rectangle((int)x - 8, (int)y - 8, 16, 16); }
+    public Rectangle getBounds() {
+        return new Rectangle((int) x - 8, (int) y - 8, 16, 16);
+    }
 }

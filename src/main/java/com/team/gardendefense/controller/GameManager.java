@@ -1,48 +1,60 @@
 package com.team.gardendefense.controller;
 
-import java.util.ArrayList;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.List;
-import java.util.Set;
-import java.util.TreeSet;
-import java.util.logging.Logger;
-import java.io.File;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.FileInputStream;
-import java.nio.charset.StandardCharsets;
-import java.awt.Graphics2D;
-import java.awt.Color;
-import java.awt.Font;
-import java.awt.Rectangle;
-import java.awt.BasicStroke;
-import java.awt.Image;
-import com.google.gson.Gson;
-import com.team.gardendefense.model.entity.plant.*;
-import com.team.gardendefense.model.entity.monster.*;
-import com.team.gardendefense.model.entity.projectile.*;
+import com.team.gardendefense.editor.LevelEditor;
 import com.team.gardendefense.model.entity.coin.Coin;
 import com.team.gardendefense.model.entity.coin.CoinType;
-import com.team.gardendefense.model.entity.pet.PetSnail;
+import com.team.gardendefense.model.entity.monster.*;
 import com.team.gardendefense.model.entity.mower.ActiveLawnMower;
-import com.team.gardendefense.system.AudioManager;
-import com.team.gardendefense.system.LootTable;
-import com.team.gardendefense.system.ShopManager;
-import com.team.gardendefense.system.WalletManager;
-import com.team.gardendefense.view.ui.PauseDialog;
-import com.team.gardendefense.view.ui.ShopScreen;
-import com.team.gardendefense.view.ui.WalletDisplay;
-import com.team.gardendefense.view.renderer.Reanim;
-import com.team.gardendefense.model.map.Grid;
+import com.team.gardendefense.model.entity.pet.PetSnail;
+import com.team.gardendefense.model.entity.plant.*;
+import com.team.gardendefense.model.entity.projectile.*;
 import com.team.gardendefense.model.level.LevelData;
 import com.team.gardendefense.model.level.LevelDataValidator;
 import com.team.gardendefense.model.level.Waypoint;
+import com.team.gardendefense.model.map.Grid;
+import com.team.gardendefense.system.AudioManager;
+import com.team.gardendefense.system.FloatingText;
+import com.team.gardendefense.system.ShopItem;
+import com.team.gardendefense.system.WalletManager;
 import com.team.gardendefense.utils.Constants;
+import com.team.gardendefense.utils.ImageLoader;
+import com.team.gardendefense.utils.ResourceLoader;
 import com.team.gardendefense.view.renderer.GamePanel;
-import java.awt.RenderingHints;
-import java.awt.GradientPaint;
-import java.awt.Shape;
+import com.team.gardendefense.view.renderer.Reanim;
+import com.team.gardendefense.view.ui.PauseDialog;
+import com.team.gardendefense.view.ui.PlantCard;
+import com.team.gardendefense.view.ui.ShopScreen;
+import com.team.gardendefense.view.ui.WalletDisplay;
+
+import com.google.gson.Gson;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Font;
 import java.awt.FontMetrics;
+import java.awt.GradientPaint;
+import java.awt.Graphics2D;
+import java.awt.Image;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.Shape;
+import java.awt.event.KeyEvent;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.logging.Logger;
+
+import javax.swing.SwingUtilities;
 
 public class GameManager {
     private static final Logger LOGGER = Logger.getLogger(GameManager.class.getName());
@@ -50,17 +62,17 @@ public class GameManager {
     private int coinBankTargetY = 28;
 
     public enum GameState { MENU, LEVEL_SELECT, INSTRUCTIONS, PLAYING, PAUSED, GAMEOVER, GAMEWON, SHOP }
-    public GameState state = GameState.MENU;
+    private GameState state = GameState.MENU;
     private GameState shopReturnState = GameState.MENU;
 
-    public Grid grid;
-    public List<Plant> plants = new CopyOnWriteArrayList<>();
-    public List<Monster> zombies = new CopyOnWriteArrayList<>();
-    public List<Projectile> projectiles = new CopyOnWriteArrayList<>();
-    public List<Coin> coins = new CopyOnWriteArrayList<>();
-    public PetSnail petSnail = null;
-    public ShopScreen shopScreen;
-    public PauseDialog pauseDialog;
+    private Grid grid;
+    private final List<Plant> plants = new CopyOnWriteArrayList<>();
+    private final List<Monster> zombies = new CopyOnWriteArrayList<>();
+    private final List<Projectile> projectiles = new CopyOnWriteArrayList<>();
+    private final List<Coin> coins = new CopyOnWriteArrayList<>();
+    private PetSnail petSnail = null;
+    private ShopScreen shopScreen;
+    private PauseDialog pauseDialog;
     private Image mainMenuBackgroundImg;
     private Image mainMenuTitleImg;
     private Image levelFrameImg;
@@ -75,14 +87,14 @@ public class GameManager {
     private Image gameOverBoardImg;
     private Image[] gameOverChoiceBars;
     
-    public int sun = 50; 
+    private int sun = 50; 
     private int passiveSunTimer = 0;
     
-    public int mouseX = 0, mouseY = 0;
-    public int hoverCol = -1, hoverRow = -1;
+    private int mouseX = 0, mouseY = 0;
+    private int hoverCol = -1, hoverRow = -1;
 
     // Dữ liệu Level & Wave
-    public int currentLevelId = 1;
+    private int currentLevelId = 1;
     private LevelData currentLevel;
     private WaveManager waveManager;
     private GamePanel panel;
@@ -105,14 +117,19 @@ public class GameManager {
         state = GameState.SHOP;
     }
 
+    /** Tạo pet ốc sên nếu người chơi đã mua mà chưa có trên sân. */
+    public void createPetSnailIfNeeded() {
+        if (petSnail == null && WalletManager.getInstance().hasPetSnail()) {
+            petSnail = new PetSnail(50, getMapHeight() - 60);
+        }
+    }
+
     public void closeShop() {
         if (state == GameState.SHOP) {
             state = shopReturnState;
             shopReturnState = GameState.MENU;
             if (state == GameState.PLAYING) {
-                if (WalletManager.getInstance().getData().hasPetSnail && petSnail == null) {
-                    petSnail = new PetSnail(50, getMapHeight() - 60);
-                }
+                createPetSnailIfNeeded();
             }
         }
     }
@@ -127,69 +144,68 @@ public class GameManager {
         public int rows;
         public Rectangle cardRect;
     }
-    public List<LevelPreview> availableLevels = new ArrayList<>();
+    private List<LevelPreview> availableLevels = new ArrayList<>();
     // Trạng thái cuộn cho mục chọn Level
-    public int levelScrollOffset = 0;
-    public int maxLevelScroll = 0;
+    private int levelScrollOffset = 0;
+    private int maxLevelScroll = 0;
     private int levelSelectViewY = 120;
     private int levelSelectViewH = 400;
 
-    // Menu động chứa thẻ bài thực vật
-    public class PlantCard {
-        public int id;
-        public Rectangle rect;
-        public Color color;
-        public String price;
-        public java.awt.Image image;
-        public int maxCooldown;
-        public int currentCooldown = 0;
-
-        public PlantCard(int id, int x) {
-            this.id = id;
-            this.rect = new Rectangle(x, 6, 54, 68);
-            this.maxCooldown = getCooldownForPlant(id);
-            this.currentCooldown = 0;
-            if(id==1) { image = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/card_sunflower.png"); price = String.valueOf(Constants.COST_SUNFLOWER); }
-            else if (id==2) { image = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/card_peashooter.png"); price = String.valueOf(Constants.COST_PEASHOOTER); }
-            else if (id==3) { image = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/card_sniperplant.png"); price = String.valueOf(Constants.COST_SNIPER); }
-            else if (id==4) { image = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/card_wallnut.png"); price = String.valueOf(Constants.COST_WALLNUT); }
-            else if (id==5) { image = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/card_snowpea.png"); price = String.valueOf(Constants.COST_SNOWPEA); }
-            else if (id==6) { image = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/card_cherrybomb.png"); price = String.valueOf(Constants.COST_CHERRYBOMB); }
-            else if (id==7) { image = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/card_chomper.png"); price = String.valueOf(Constants.COST_CHOMPER); }
-            else if (id==8) { image = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/card_peashooter.png"); price = String.valueOf(Constants.COST_PEASHOOTER); }
-            else if (id==9) { image = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/card_sniperplant.png"); price = String.valueOf(Constants.COST_SNIPER); }
-            else if (id==10) { image = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/card_snowpea.png"); price = String.valueOf(Constants.COST_SNOWPEA); }
-            else if (id==11) { image = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/card_marigold.png"); price = String.valueOf(Constants.COST_MARIGOLD); }
-        }
-    }
-
-    public static int getCooldownForPlant(int id) {
-        switch (id) {
-            case 1: return Constants.CD_SUNFLOWER;
-            case 2: case 8: return Constants.CD_PEASHOOTER;
-            case 3: case 9: return Constants.CD_SNIPER;
-            case 4: return Constants.CD_WALLNUT;
-            case 5: case 10: return Constants.CD_SNOWPEA;
-            case 6: return Constants.CD_CHERRYBOMB;
-            case 7: return Constants.CD_CHOMPER;
-            case 11: return Constants.CD_MARIGOLD;
-            default: return 450;
-        }
-    }
-    public List<PlantCard> uiCards = new ArrayList<>();
-    public int selectedPlant = 0; 
+    private List<PlantCard> uiCards = new ArrayList<>();
+    private PlantType selectedPlant = null; // null = chưa chọn cây nào
 
     // Các thành phần điều hướng thanh thẻ bài thực vật
-    public Rectangle btnCardLeft = new Rectangle(0, 0, 22, 40);
-    public Rectangle btnCardRight = new Rectangle(0, 0, 22, 40);
-    public int cardScrollOffset = 0;
-    public boolean needsCardScroll = false;
-    public int maxCardScroll = 0;
-    public int cardViewX = 110;
-    public int cardViewW = 400;
+    private Rectangle btnCardLeft = new Rectangle(0, 0, 22, 40);
+    private Rectangle btnCardRight = new Rectangle(0, 0, 22, 40);
+    private int cardScrollOffset = 0;
+    private boolean needsCardScroll = false;
+    private int maxCardScroll = 0;
+    private int cardViewX = 110;
+    private int cardViewW = 400;
+
+    // ===== Các hàm cho phép đối tượng khác tương tác với trận đấu =====
+
+    public List<Plant> getPlants() {
+        return Collections.unmodifiableList(plants);
+    }
+
+    public List<Monster> getZombies() {
+        return Collections.unmodifiableList(zombies);
+    }
+
+    public List<Coin> getCoins() {
+        return Collections.unmodifiableList(coins);
+    }
+
+    public void addZombie(Monster zombie) {
+        if (zombie != null) {
+            zombies.add(zombie);
+        }
+    }
+
+    public void addProjectile(Projectile projectile) {
+        if (projectile != null) {
+            projectiles.add(projectile);
+        }
+    }
+
+    public void addSun(int amount) {
+        if (amount > 0) {
+            sun += amount;
+        }
+    }
+
+    /** Trừ Sun nếu đủ. Trả về false nếu không đủ Sun. */
+    public boolean spendSun(int amount) {
+        if (amount < 0 || sun < amount) {
+            return false;
+        }
+        sun -= amount;
+        return true;
+    }
 
     public void handleKeyPress(int keyCode) {
-        if (keyCode == java.awt.event.KeyEvent.VK_ESCAPE || keyCode == java.awt.event.KeyEvent.VK_P) {
+        if (keyCode == KeyEvent.VK_ESCAPE || keyCode == KeyEvent.VK_P) {
             if (state == GameState.PLAYING) {
                 AudioManager.getInstance().playBuySound();
                 state = GameState.PAUSED;
@@ -202,50 +218,50 @@ public class GameManager {
         }
     }
 
-    private com.team.gardendefense.editor.LevelEditor levelEditorWindow;
+    private LevelEditor levelEditorWindow;
 
     public void openLevelEditor() {
-        javax.swing.SwingUtilities.invokeLater(() -> {
+        SwingUtilities.invokeLater(() -> {
             if (levelEditorWindow != null && levelEditorWindow.isDisplayable()) {
                 levelEditorWindow.toFront();
                 levelEditorWindow.requestFocus();
                 return;
             }
-            levelEditorWindow = new com.team.gardendefense.editor.LevelEditor();
+            levelEditorWindow = new LevelEditor();
             levelEditorWindow.setVisible(true);
         });
     }
 
     // Các Nút bấm chung
-    public Rectangle btnPlay = new Rectangle(412, 190, 200, 48);
-    public Rectangle btnLevelSelect = new Rectangle(412, 250, 200, 48);
-    public Rectangle btnShop = new Rectangle(412, 310, 200, 48);
-    public Rectangle btnInstr = new Rectangle(412, 370, 200, 48);
-    public Rectangle btnExit = new Rectangle(412, 430, 200, 48);
+    private Rectangle btnPlay = new Rectangle(412, 190, 200, 48);
+    private Rectangle btnLevelSelect = new Rectangle(412, 250, 200, 48);
+    private Rectangle btnShop = new Rectangle(412, 310, 200, 48);
+    private Rectangle btnInstr = new Rectangle(412, 370, 200, 48);
+    private Rectangle btnExit = new Rectangle(412, 430, 200, 48);
 
-    public Rectangle btnBack = new Rectangle(412, 660, 200, 50);
+    private Rectangle btnBack = new Rectangle(412, 660, 200, 50);
 
-    public Rectangle btnNextLevel = new Rectangle(412, 440, 220, 50);
-    public Rectangle btnRestart = new Rectangle(412, 505, 220, 50);
-    public Rectangle btnLevelSelectGW = new Rectangle(412, 570, 220, 50);
-    public Rectangle btnExitGO = new Rectangle(412, 635, 220, 50);
+    private Rectangle btnNextLevel = new Rectangle(412, 440, 220, 50);
+    private Rectangle btnRestart = new Rectangle(412, 505, 220, 50);
+    private Rectangle btnLevelSelectGW = new Rectangle(412, 570, 220, 50);
+    private Rectangle btnExitGO = new Rectangle(412, 635, 220, 50);
 
-    public Rectangle btnInGameMenu = new Rectangle(0, 0, 88, 32);
-    public Rectangle btnInGameShop = new Rectangle(0, 0, 120, 24);
-    public Rectangle btnIceShroom = new Rectangle(0, 0, 52, 52);
-    public Rectangle btnChocolate = new Rectangle(0, 0, 52, 52);
-    public Rectangle btnShovel = new Rectangle(0, 0, 52, 52);
-    public boolean shovelSelected = false;
-    public Image shovelImg;
-    public Image shovelBankImg;
-    public Rectangle btnLawnMower = new Rectangle(0, 0, 50, 52);
-    public boolean mowerTargeting = false;
-    public Image mowerIconImg;
-    public List<ActiveLawnMower> activeMowers = new CopyOnWriteArrayList<>();
-    public List<ZombieSpawnAlert> spawnAlerts = new CopyOnWriteArrayList<>();
-    public List<ZombieLimb> zombieLimbs = new CopyOnWriteArrayList<>();
-    public int iceShroomDuration = 0; // Đếm lùi 300 ticks (5 giây)
-    public float iceShroomWaveRadius = 0;
+    private Rectangle btnInGameMenu = new Rectangle(0, 0, 88, 32);
+    private Rectangle btnInGameShop = new Rectangle(0, 0, 120, 24);
+    private Rectangle btnIceShroom = new Rectangle(0, 0, 52, 52);
+    private Rectangle btnChocolate = new Rectangle(0, 0, 52, 52);
+    private Rectangle btnShovel = new Rectangle(0, 0, 52, 52);
+    private boolean shovelSelected = false;
+    private Image shovelImg;
+    private Image shovelBankImg;
+    private Rectangle btnLawnMower = new Rectangle(0, 0, 50, 52);
+    private boolean mowerTargeting = false;
+    private Image mowerIconImg;
+    private List<ActiveLawnMower> activeMowers = new CopyOnWriteArrayList<>();
+    private List<ZombieSpawnAlert> spawnAlerts = new CopyOnWriteArrayList<>();
+    private List<ZombieLimb> zombieLimbs = new CopyOnWriteArrayList<>();
+    private int iceShroomDuration = 0; // Đếm lùi 300 ticks (5 giây)
+    private float iceShroomWaveRadius = 0;
 
     // Cooldown đếm lùi cho 4 kỹ năng chủ động mua từ Shop:
     public static final int CD_ICE_SHROOM = 20 * 60;     // 20 giây (1200 frames)
@@ -253,20 +269,20 @@ public class GameManager {
     public static final int CD_SHOVEL = (int)(2.5 * 60); // 2.5 giây giữa các lượt đào cây (150 frames)
     public static final int CD_LAWN_MOWER = 30 * 60;     // 30 giây (1800 frames)
 
-    public int iceShroomCooldown = 0;
-    public int chocolateCooldown = 0;
-    public int shovelCooldown = 0;
-    public int lawnMowerCooldown = 0;
+    private int iceShroomCooldown = 0;
+    private int chocolateCooldown = 0;
+    private int shovelCooldown = 0;
+    private int lawnMowerCooldown = 0;
 
-    public Image chocolateIconImg;
-    public Image iceShroomIconImg;
-    public Image scrollLeftImg;
-    public Image scrollLeftHlImg;
-    public Image scrollLeftDisImg;
-    public Image scrollRightImg;
-    public Image scrollRightHlImg;
-    public Image scrollRightDisImg;
-    public Image btnBackPvzImg;
+    private Image chocolateIconImg;
+    private Image iceShroomIconImg;
+    private Image scrollLeftImg;
+    private Image scrollLeftHlImg;
+    private Image scrollLeftDisImg;
+    private Image scrollRightImg;
+    private Image scrollRightHlImg;
+    private Image scrollRightDisImg;
+    private Image btnBackPvzImg;
 
     public void spawnZombieLimb(ZombieLimb limb) {
         if (limb != null) {
@@ -285,23 +301,23 @@ public class GameManager {
     public GameManager() {
         shopScreen = new ShopScreen(this);
         pauseDialog = new PauseDialog(this);
-        shovelImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/Shovel.png");
-        shovelBankImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/ShovelBank.png");
-        mowerIconImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/icon_roofcleaner.png");
-        chocolateIconImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/chocolate.png");
-        iceShroomIconImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/reanim/IceShroom_head.png");
-        scrollLeftImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/zombatar_prev_button.png");
-        scrollLeftHlImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/zombatar_prev_button_highlight.png");
-        scrollLeftDisImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/zombatar_prev_button_disabled.png");
-        scrollRightImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/zombatar_next_button.png");
-        scrollRightHlImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/zombatar_next_button_highlight.png");
-        scrollRightDisImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/zombatar_next_button_disabled.png");
-        btnBackPvzImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/back_button_quay_lai.png");
-        mainMenuBackgroundImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/mainbg.png");
-        mainMenuTitleImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/titlegame.png");
-        levelFrameImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/levelframe.png");
-        levelSelectBackgroundImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/pickmapbg.png");
-        tutorialBackgroundImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/tutorialbg.png");
+        shovelImg = ImageLoader.getImage("src/main/resources/assets/images/Shovel.png");
+        shovelBankImg = ImageLoader.getImage("src/main/resources/assets/images/ShovelBank.png");
+        mowerIconImg = ImageLoader.getImage("src/main/resources/assets/images/icon_roofcleaner.png");
+        chocolateIconImg = ImageLoader.getImage("src/main/resources/assets/images/chocolate.png");
+        iceShroomIconImg = ImageLoader.getImage("src/main/resources/assets/reanim/IceShroom_head.png");
+        scrollLeftImg = ImageLoader.getImage("src/main/resources/assets/images/zombatar_prev_button.png");
+        scrollLeftHlImg = ImageLoader.getImage("src/main/resources/assets/images/zombatar_prev_button_highlight.png");
+        scrollLeftDisImg = ImageLoader.getImage("src/main/resources/assets/images/zombatar_prev_button_disabled.png");
+        scrollRightImg = ImageLoader.getImage("src/main/resources/assets/images/zombatar_next_button.png");
+        scrollRightHlImg = ImageLoader.getImage("src/main/resources/assets/images/zombatar_next_button_highlight.png");
+        scrollRightDisImg = ImageLoader.getImage("src/main/resources/assets/images/zombatar_next_button_disabled.png");
+        btnBackPvzImg = ImageLoader.getImage("src/main/resources/assets/images/back_button_quay_lai.png");
+        mainMenuBackgroundImg = ImageLoader.getImage("src/main/resources/assets/images/mainbg.png");
+        mainMenuTitleImg = ImageLoader.getImage("src/main/resources/assets/images/titlegame.png");
+        levelFrameImg = ImageLoader.getImage("src/main/resources/assets/images/levelframe.png");
+        levelSelectBackgroundImg = ImageLoader.getImage("src/main/resources/assets/images/pickmapbg.png");
+        tutorialBackgroundImg = ImageLoader.getImage("src/main/resources/assets/images/tutorialbg.png");
         levelPreviewAnimations[1] = Reanim.load("PeaShooterSingle.reanim");
         levelPreviewAnimations[2] = Reanim.load("SunFlower.reanim");
         levelPreviewAnimations[3] = Reanim.load("Wallnut.reanim");
@@ -311,10 +327,10 @@ public class GameManager {
         levelPreviewAnimations[7] = Reanim.load("SnowPea.reanim");
         levelPreviewAnimations[8] = Reanim.load("Marigold.reanim");
         mainMenuBarImages = loadMainMenuBarImages();
-        sunIconImg = loadSunIconImage();
-        victoryBoardImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/victoryboard.png");
+        sunIconImg = ImageLoader.getImage("src/main/resources/assets/images/sun_icon.png");
+        victoryBoardImg = ImageLoader.getImage("src/main/resources/assets/images/victoryboard.png");
         victoryChoiceBars = loadVictoryChoiceBars();
-        gameOverBoardImg = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/loseboard.png");
+        gameOverBoardImg = ImageLoader.getImage("src/main/resources/assets/images/loseboard.png");
         gameOverChoiceBars = loadGameOverChoiceBars();
         scanAvailableLevels();
         loadLevel("/data/level_1.json");
@@ -331,26 +347,11 @@ public class GameManager {
         availableLevels.clear();
         Set<Integer> foundIds = new TreeSet<>();
 
-        String[] candidateDirs = {
-            "src/main/resources/data",
-            "BaoVeKhuVuon/src/main/resources/data",
-            "target/classes/data",
-            "BaoVeKhuVuon/target/classes/data",
-            "../src/main/resources/data",
-            "../BaoVeKhuVuon/src/main/resources/data"
-        };
-        for (String cDir : candidateDirs) {
-            File dir = new File(cDir);
-            if (dir.exists() && dir.isDirectory()) {
-                File[] files = dir.listFiles((d, name) -> name.matches("level_\\d+\\.json"));
-                if (files != null) {
-                    for (File f : files) {
-                        try {
-                            String num = f.getName().replaceAll("[^0-9]", "");
-                            foundIds.add(Integer.parseInt(num));
-                        } catch (Exception ignored) {}
-                    }
-                }
+        File dataFolder = ResourceLoader.findFolder("data");
+        File[] files = dataFolder == null ? null : dataFolder.listFiles((dir, name) -> name.matches("level_\\d+\\.json"));
+        if (files != null) {
+            for (File f : files) {
+                foundIds.add(Integer.parseInt(f.getName().replaceAll("[^0-9]", "")));
             }
         }
 
@@ -376,6 +377,30 @@ public class GameManager {
         }
     }
 
+    public void goToMainMenu() {
+        state = GameState.MENU;
+        if (panel != null) panel.resizeForLevel(Constants.COLS, Constants.ROWS);
+    }
+
+    public void resumeGame() {
+        state = GameState.PLAYING;
+    }
+
+    public GameState getState() {
+        return state;
+    }
+
+    /** Cập nhật vị trí chuột và ô bản đồ đang được trỏ vào. */
+    public void setMousePosition(int x, int y) {
+        mouseX = x;
+        mouseY = y;
+        hoverCol = x >= 0 ? x / Constants.TILE_SIZE : -1;
+        hoverRow = y >= 0 ? y / Constants.TILE_SIZE : -1;
+    }
+
+    public int getMouseX() { return mouseX; }
+    public int getMouseY() { return mouseY; }
+
     public void openLevelSelect() {
         scanAvailableLevels();
         levelScrollOffset = 0;
@@ -383,40 +408,10 @@ public class GameManager {
         if (panel != null) panel.resizeForLevel(Constants.COLS, Constants.ROWS);
     }
 
-    private InputStream getLevelStream(String path) {
-        InputStream is = getClass().getResourceAsStream(path);
-        if (is != null) return is;
-
-        ClassLoader cl = Thread.currentThread().getContextClassLoader();
-        if (cl != null) {
-            is = cl.getResourceAsStream(path.startsWith("/") ? path.substring(1) : path);
-            if (is != null) return is;
-        }
-
-        String cleanPath = path.startsWith("/") ? path : ("/" + path);
-        String[] candidatePaths = {
-            "src/main/resources" + cleanPath,
-            "BaoVeKhuVuon/src/main/resources" + cleanPath,
-            "target/classes" + cleanPath,
-            "BaoVeKhuVuon/target/classes" + cleanPath,
-            ".." + cleanPath,
-            "../BaoVeKhuVuon/src/main/resources" + cleanPath
-        };
-        for (String cp : candidatePaths) {
-            File f = new File(cp);
-            if (f.exists()) {
-                try {
-                    return new FileInputStream(f);
-                } catch (Exception ignored) {}
-            }
-        }
-        return null;
-    }
-
     private LevelData loadLevelDataOnly(int id) {
         String path = "/data/level_" + id + ".json";
         try {
-            InputStream is = getLevelStream(path);
+            InputStream is = ResourceLoader.open(path);
             if (is == null) return null;
             try (InputStream input = is;
                  InputStreamReader reader = new InputStreamReader(input, StandardCharsets.UTF_8)) {
@@ -438,12 +433,7 @@ public class GameManager {
         for (LevelPreview lp : availableLevels) {
             if (lp.id == id) return true;
         }
-        InputStream is = getLevelStream("/data/level_" + id + ".json");
-        if (is != null) {
-            try { is.close(); } catch (Exception ignored) {}
-            return true;
-        }
-        return false;
+        return ResourceLoader.exists("/data/level_" + id + ".json");
     }
 
     public void startLevel(int id) {
@@ -452,7 +442,7 @@ public class GameManager {
 
     public boolean loadLevel(String path) {
         try {
-            InputStream is = getLevelStream(path);
+            InputStream is = ResourceLoader.open(path);
             if (is == null) return false;
             try (InputStream input = is;
                  InputStreamReader reader = new InputStreamReader(input, StandardCharsets.UTF_8)) {
@@ -475,11 +465,11 @@ public class GameManager {
 
     // Các hàm tính kích thước linh hoạt theo màn chơi
     public int getCols() {
-        return (grid != null && grid.map != null && grid.map.length > 0) ? grid.map[0].length : Constants.COLS;
+        return grid != null ? grid.getCols() : Constants.COLS;
     }
 
     public int getRows() {
-        return (grid != null && grid.map != null) ? grid.map.length : Constants.ROWS;
+        return grid != null ? grid.getRows() : Constants.ROWS;
     }
 
     public int getMapWidth() {
@@ -523,11 +513,8 @@ public class GameManager {
         iceShroomDuration = 0; iceShroomWaveRadius = 0;
         iceShroomCooldown = 0; chocolateCooldown = 0; shovelCooldown = 0; lawnMowerCooldown = 0;
         
-        if (WalletManager.getInstance().getData().hasPetSnail) {
-            petSnail = new PetSnail(50, getMapHeight() - 60);
-        } else {
-            petSnail = null;
-        }
+        petSnail = null;
+        createPetSnailIfNeeded();
         
         if (currentLevel != null) {
             currentLevelId = currentLevel.id;
@@ -536,9 +523,12 @@ public class GameManager {
             uiCards.clear();
             cardScrollOffset = 0;
             int startX = 110;
-            for (int pId : currentLevel.allowedPlants) {
-                uiCards.add(new PlantCard(pId, startX));
-                startX += 58;
+            for (int plantId : currentLevel.allowedPlants) {
+                PlantType type = PlantType.fromId(plantId);
+                if (type != null) {
+                    uiCards.add(new PlantCard(type, startX));
+                    startX += 58;
+                }
             }
         }
         state = GameState.PLAYING;
@@ -579,16 +569,14 @@ public class GameManager {
         // Cập nhật các Xe Cắt Cỏ đang càn quét
         for (ActiveLawnMower m : activeMowers) {
             m.update(this);
-            if (m.finished) {
+            if (m.isFinished()) {
                 activeMowers.remove(m);
             }
         }
 
         // Đếm lùi thời gian hồi chiêu (countdown) cho các thẻ bài cây
-        for (PlantCard c : uiCards) {
-            if (c.currentCooldown > 0) {
-                c.currentCooldown--;
-            }
+        for (PlantCard card : uiCards) {
+            card.tickCooldown();
         }
 
         // Đếm lùi thời gian hồi chiêu (countdown) cho các kỹ năng chủ động hotbar
@@ -644,13 +632,16 @@ public class GameManager {
 
         for (Projectile p : projectiles) {
             p.move();
-            if (p.x < 0 || p.x > maxW || p.y < 0 || p.y > maxH) { projectiles.remove(p); continue; }
-            
+            if (p.getX() < 0 || p.getX() > maxW || p.getY() < 0 || p.getY() > maxH) {
+                projectiles.remove(p);
+                continue;
+            }
+
             Rectangle pBounds = p.getBounds();
-            if (p.isEnemy) {
+            if (p.isEnemy()) {
                 for (Plant plant : plants) {
                     if (!plant.isDead() && plant.getBounds().intersects(pBounds)) {
-                        plant.takeDamage(p.damage);
+                        plant.takeDamage(p.getDamage());
                         AudioManager.getInstance().playRockHitPlantSound();
                         p.hit(); break;
                     }
@@ -658,28 +649,18 @@ public class GameManager {
             } else {
                 for (Monster z : zombies) {
                     if (!z.isDead() && z.getBounds().intersects(pBounds)) {
-                        z.takeDamage(p.damage);
-                        if (p.isFreeze) z.applyFreeze();
-                        AudioManager.getInstance().playPeaHitSound(p.isFreeze);
+                        z.takeDamage(p.getDamage());
+                        if (p.isFreeze()) z.applyFreeze();
+                        AudioManager.getInstance().playPeaHitSound(p.isFreeze());
                         p.hit(); break;
                     }
                 }
             }
-            if (!p.active) projectiles.remove(p);
+            if (!p.isActive()) projectiles.remove(p);
         }
 
         for (Monster z : zombies) {
-            boolean reachedEnd = false;
-            if (z.x >= maxW || z.y >= maxH) {
-                reachedEnd = true;
-            } else if (z.waypoints != null && z.waypoints.length > 0 && z.wpIdx >= z.waypoints.length) {
-                Waypoint lastWp = z.waypoints[z.waypoints.length - 1];
-                float endPixelX = lastWp.col * Constants.TILE_SIZE;
-                if (z.x > endPixelX + 25) {
-                    reachedEnd = true;
-                }
-            }
-            if (reachedEnd) {
+            if (z.hasReachedEnd(maxW, maxH)) {
                 if (state != GameState.GAMEOVER) {
                     AudioManager.getInstance().playLoseMusic();
                 }
@@ -687,17 +668,7 @@ public class GameManager {
                 state = GameState.GAMEOVER;
                 break;
             }
-            if (z.attackTarget != null && (z.attackTarget.isDead() || !plants.contains(z.attackTarget))) {
-                z.attackTarget = null;
-            }
-            if (z.attackTarget == null) {
-                for (Plant p : plants) {
-                    if (!p.isDead() && z.getBounds().intersects(p.getBounds())) {
-                        z.attackTarget = p;
-                        break;
-                    }
-                }
-            }
+            z.chooseAttackTarget(plants);
             z.update(this);
             if (z.isCompletelyDead()) {
                 zombies.remove(z);
@@ -710,10 +681,8 @@ public class GameManager {
             c.update(this);
             if (c.isDead()) coins.remove(c);
         }
-        if (WalletManager.getInstance().getData().hasPetSnail) {
-            if (petSnail == null) {
-                petSnail = new PetSnail(50, getMapHeight() - 60);
-            }
+        createPetSnailIfNeeded();
+        if (petSnail != null) {
             petSnail.update(this);
         }
         WalletManager.getInstance().updateFloatingTexts();
@@ -1031,64 +1000,14 @@ public class GameManager {
         }
     }
 
-    private Image loadSunIconImage() {
-        Image source = com.team.gardendefense.utils.ImageLoader.getImage("src/main/resources/assets/images/sunimg.png");
-        if (!(source instanceof java.awt.image.BufferedImage)) return source;
-
-        java.awt.image.BufferedImage original = (java.awt.image.BufferedImage) source;
-        int minX = original.getWidth();
-        int minY = original.getHeight();
-        int maxX = -1;
-        int maxY = -1;
-        for (int y = 0; y < original.getHeight(); y++) {
-            for (int x = 0; x < original.getWidth(); x++) {
-                int pixel = original.getRGB(x, y);
-                int red = (pixel >> 16) & 0xff;
-                int green = (pixel >> 8) & 0xff;
-                int blue = pixel & 0xff;
-                if (isSunImageBackground(red, green, blue)) continue;
-
-                minX = Math.min(minX, x);
-                minY = Math.min(minY, y);
-                maxX = Math.max(maxX, x);
-                maxY = Math.max(maxY, y);
-            }
-        }
-        if (maxX < minX || maxY < minY) return null;
-
-        java.awt.image.BufferedImage cropped = new java.awt.image.BufferedImage(
-                maxX - minX + 1, maxY - minY + 1, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-        for (int y = minY; y <= maxY; y++) {
-            for (int x = minX; x <= maxX; x++) {
-                int pixel = original.getRGB(x, y);
-                int red = (pixel >> 16) & 0xff;
-                int green = (pixel >> 8) & 0xff;
-                int blue = pixel & 0xff;
-                if (isSunImageBackground(red, green, blue)) pixel = 0;
-                cropped.setRGB(x - minX, y - minY, pixel);
-            }
-        }
-        return cropped;
-    }
-
-    private boolean isSunImageBackground(int red, int green, int blue) {
-        int min = Math.min(red, Math.min(green, blue));
-        int max = Math.max(red, Math.max(green, blue));
-        return min >= 240 && max - min <= 15;
-    }
-
     private void drawGameplay(Graphics2D g) {
         if(grid != null) grid.draw(g);
         
         int numCols = getCols();
         int numRows = getRows();
-        if (selectedPlant > 0 && hoverCol >= 0 && hoverCol < numCols && hoverRow >= 0 && hoverRow < numRows) {
+        if (selectedPlant != null && hoverCol >= 0 && hoverCol < numCols && hoverRow >= 0 && hoverRow < numRows) {
             int hX = hoverCol * Constants.TILE_SIZE; int hY = hoverRow * Constants.TILE_SIZE;
-            boolean canPlant = false;
-            if (grid != null && hoverRow < grid.map.length && hoverCol < grid.map[hoverRow].length) {
-                if (grid.map[hoverRow][hoverCol] == 1 || grid.map[hoverRow][hoverCol] == 2) canPlant = true;
-            }
-            if (isPlanted(hoverCol, hoverRow)) canPlant = false;
+            boolean canPlant = grid != null && grid.canPlantAt(hoverRow, hoverCol) && !isPlanted(hoverCol, hoverRow);
 
             if (!canPlant) g.setColor(new Color(255, 0, 0, 100));
             else g.setColor(new Color(255, 255, 255, 100));
@@ -1100,7 +1019,7 @@ public class GameManager {
             int hX = hoverCol * Constants.TILE_SIZE; int hY = hoverRow * Constants.TILE_SIZE;
             Plant target = getPlantAt(hoverCol, hoverRow);
             if (target != null) {
-                boolean isGolden = WalletManager.getInstance().getData().goldenShovelCount > 0;
+                boolean isGolden = WalletManager.getInstance().getItemCount(ShopItem.GOLDEN_SHOVEL) > 0;
                 g.setColor(isGolden ? new Color(255, 215, 0, 110) : new Color(255, 60, 60, 100));
                 g.fillRoundRect(hX + 2, hY + 2, Constants.TILE_SIZE - 4, Constants.TILE_SIZE - 4, 10, 10);
                 g.setColor(isGolden ? new Color(255, 235, 100) : new Color(255, 80, 80));
@@ -1123,9 +1042,7 @@ public class GameManager {
 
         for(Plant p : plants) {
             p.draw(g);
-            if (p.health < p.maxHealth) {
-                g.setColor(Color.GREEN); g.fillRect(p.x + 10, p.y - 5, (Constants.TILE_SIZE - 20) * p.health / p.maxHealth, 4);
-            }
+            p.drawHealthBar(g);
         }
         for(Monster z : zombies) z.draw(g);
         for(ZombieLimb limb : zombieLimbs) limb.draw(g);
@@ -1137,10 +1054,7 @@ public class GameManager {
         }
 
         // Vẽ Pet Ốc sên Stinky nếu đã mở khóa
-        if (WalletManager.getInstance().getData().hasPetSnail) {
-            if (petSnail == null) {
-                petSnail = new PetSnail(50, getMapHeight() - 60);
-            }
+        if (petSnail != null) {
             petSnail.draw(g, mouseX, mouseY);
         }
 
@@ -1233,11 +1147,10 @@ public class GameManager {
         drawSmallButton(g, btnInGameShop, "CỬA HÀNG", mouseX, mouseY);
 
         // Hiệu ứng số tiền nảy bay lên (+10, +50, +1000)
-        for (WalletManager.FloatingText ft : WalletManager.getInstance().floatingTexts) {
-            Color c = ft.color != null ? ft.color : new Color(255, 225, 30);
-            g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), ft.alpha));
-            g.setFont(new Font("Arial", Font.BOLD, 18));
-            g.drawString(ft.text, (int) ft.x, (int) ft.y);
+        g.setFont(new Font("Arial", Font.BOLD, 18));
+        for (FloatingText ft : WalletManager.getInstance().getFloatingTexts()) {
+            g.setColor(ft.getFadedColor());
+            g.drawString(ft.getText(), (int) ft.getX(), (int) ft.getY());
         }
 
         if (currentLevel != null) {
@@ -1315,75 +1228,73 @@ public class GameManager {
         for (int i = 0; i < uiCards.size(); i++) {
             PlantCard c = uiCards.get(i);
             int cx = cardViewX - cardScrollOffset + i * (cardW + cardGap);
-            c.rect.setBounds(cx, cardY, cardW, cardH);
+            c.getRect().setBounds(cx, cardY, cardW, cardH);
 
-            if (c.image != null) {
-                if (c.id == 8 || c.id == 9 || c.id == 10) {
-                    g.drawImage(c.image, c.rect.x + c.rect.width, c.rect.y, -c.rect.width, c.rect.height, null);
+            if (c.getImage() != null) {
+                if (c.getType().isFacingLeft()) {
+                    g.drawImage(c.getImage(), c.getRect().x + c.getRect().width, c.getRect().y, -c.getRect().width, c.getRect().height, null);
                 } else {
-                    g.drawImage(c.image, c.rect.x, c.rect.y, c.rect.width, c.rect.height, null);
+                    g.drawImage(c.getImage(), c.getRect().x, c.getRect().y, c.getRect().width, c.getRect().height, null);
                 }
-                if (selectedPlant == c.id) {
+                if (selectedPlant == c.getType()) {
                     g.setColor(Color.YELLOW);
-                    g.drawRect(c.rect.x - 1, c.rect.y - 1, c.rect.width + 1, c.rect.height + 1);
-                    g.drawRect(c.rect.x - 2, c.rect.y - 2, c.rect.width + 3, c.rect.height + 3);
+                    g.drawRect(c.getRect().x - 1, c.getRect().y - 1, c.getRect().width + 1, c.getRect().height + 1);
+                    g.drawRect(c.getRect().x - 2, c.getRect().y - 2, c.getRect().width + 3, c.getRect().height + 3);
                 }
                 
                 // Che đi phần giá gốc trên ảnh bằng một hình chữ nhật trắng
                 g.setColor(new Color(240, 240, 240)); 
-                g.fillRect(c.rect.x + 2, c.rect.y + 52, c.rect.width - 4, 14);
+                g.fillRect(c.getRect().x + 2, c.getRect().y + 52, c.getRect().width - 4, 14);
                 
                 // Vẽ mặt trời nhỏ
                 g.setColor(new Color(255, 215, 0));
-                g.fillOval(c.rect.x + 36, c.rect.y + 54, 10, 10);
+                g.fillOval(c.getRect().x + 36, c.getRect().y + 54, 10, 10);
                 g.setColor(Color.BLACK);
-                g.drawOval(c.rect.x + 36, c.rect.y + 54, 10, 10);
+                g.drawOval(c.getRect().x + 36, c.getRect().y + 54, 10, 10);
                 
                 // Vẽ giá tiền
                 g.setFont(new Font("Arial", Font.BOLD, 11));
-                g.drawString(c.price, c.rect.x + 6, c.rect.y + 63);
+                g.drawString(String.valueOf(c.getCost()), c.getRect().x + 6, c.getRect().y + 63);
             } else {
-                g.setColor((selectedPlant == c.id) ? Color.YELLOW : new Color(80, 80, 80));
-                g.fillRect(c.rect.x, c.rect.y, c.rect.width, c.rect.height);
-                g.setColor(c.color != null ? c.color : Color.GREEN);
-                g.fillOval(c.rect.x + 12, c.rect.y + 5, 30, 30);
+                g.setColor((selectedPlant == c.getType()) ? Color.YELLOW : new Color(80, 80, 80));
+                g.fillRect(c.getRect().x, c.getRect().y, c.getRect().width, c.getRect().height);
+                g.setColor(Color.GREEN);
+                g.fillOval(c.getRect().x + 12, c.getRect().y + 5, 30, 30);
                 g.setColor(Color.WHITE);
                 g.setFont(new Font("Arial", Font.BOLD, 12));
-                g.drawString(c.price, c.rect.x + 12, c.rect.y + 50);
+                g.drawString(String.valueOf(c.getCost()), c.getRect().x + 12, c.getRect().y + 50);
             }
 
             // Lớp phủ thiếu ánh sáng mặt trời (khi không trong thời gian hồi chiêu)
-            int cardPrice = 0;
-            try { cardPrice = Integer.parseInt(c.price); } catch (Exception ignored) {}
-            if (c.currentCooldown <= 0 && sun < cardPrice) {
+            if (!c.isCoolingDown() && sun < c.getCost()) {
                 g.setColor(new Color(0, 0, 0, 110));
-                g.fillRect(c.rect.x, c.rect.y, c.rect.width, c.rect.height);
+                g.fillRect(c.getRect().x, c.getRect().y, c.getRect().width, c.getRect().height);
             }
 
             // Hiệu ứng Countdown hồi chiêu sau khi trồng cây
-            if (c.currentCooldown > 0) {
-                float cdRatio = (float) c.currentCooldown / (float) c.maxCooldown;
-                int shadeH = (int) Math.ceil(c.rect.height * cdRatio);
+            if (c.isCoolingDown()) {
+                float cdRatio = (float) c.getCurrentCooldown() / c.getMaxCooldown();
+                int shadeH = (int) Math.ceil(c.getRect().height * cdRatio);
 
                 // Lớp phủ tối đen bán trong suốt quét từ trên xuống
                 g.setColor(new Color(0, 0, 0, 185));
-                g.fillRect(c.rect.x, c.rect.y, c.rect.width, shadeH);
+                g.fillRect(c.getRect().x, c.getRect().y, c.getRect().width, shadeH);
 
                 // Đường viền quét sáng ở mép đếm lùi
                 g.setColor(new Color(255, 255, 255, 140));
-                g.drawLine(c.rect.x, c.rect.y + shadeH, c.rect.x + c.rect.width, c.rect.y + shadeH);
+                g.drawLine(c.getRect().x, c.getRect().y + shadeH, c.getRect().x + c.getRect().width, c.getRect().y + shadeH);
 
                 // Hiển thị số giây còn lại (ví dụ: 7.5s, 6.2s, 15s...)
-                float secLeft = c.currentCooldown / 60.0f;
-                String cdStr = (secLeft >= 10.0f) ? String.format(java.util.Locale.US, "%.0fs", secLeft)
-                        : String.format(java.util.Locale.US, "%.1fs", secLeft);
+                float secLeft = c.getCurrentCooldown() / 60.0f;
+                String cdStr = (secLeft >= 10.0f) ? String.format(Locale.US, "%.0fs", secLeft)
+                        : String.format(Locale.US, "%.1fs", secLeft);
 
                 Font cdFont = new Font("Arial", Font.BOLD, 13);
                 g.setFont(cdFont);
                 FontMetrics cdFm = g.getFontMetrics(cdFont);
                 int cdW = cdFm.stringWidth(cdStr);
-                int textX = c.rect.x + (c.rect.width - cdW) / 2;
-                int textY = c.rect.y + (c.rect.height + 6) / 2;
+                int textX = c.getRect().x + (c.getRect().width - cdW) / 2;
+                int textY = c.getRect().y + (c.getRect().height + 6) / 2;
 
                 // Viền bóng chữ đen
                 g.setColor(Color.BLACK);
@@ -1406,7 +1317,7 @@ public class GameManager {
 
         // Vẽ xẻng bay theo con trỏ chuột khi đang cầm xẻng đào cây
         if (shovelSelected) {
-            boolean isGolden = WalletManager.getInstance().getData().hasGoldenShovel;
+            boolean isGolden = WalletManager.getInstance().getItemCount(ShopItem.GOLDEN_SHOVEL) > 0;
             int sx = mouseX - 18;
             int sy = mouseY - 32;
             if (isGolden) {
@@ -1524,11 +1435,11 @@ public class GameManager {
     }
 
     private Image[] loadGameOverChoiceBars() {
-        Image source = com.team.gardendefense.utils.ImageLoader.getImage(
+        Image source = ImageLoader.getImage(
                 "src/main/resources/assets/images/losebars.png");
-        if (!(source instanceof java.awt.image.BufferedImage)) return new Image[0];
+        if (!(source instanceof BufferedImage)) return new Image[0];
 
-        java.awt.image.BufferedImage sheet = (java.awt.image.BufferedImage) source;
+        BufferedImage sheet = (BufferedImage) source;
         int barHeight = sheet.getHeight() / 3;
         Image[] bars = new Image[3];
         for (int i = 0; i < bars.length; i++) {
@@ -1611,11 +1522,11 @@ public class GameManager {
     }
 
     private Image[] loadVictoryChoiceBars() {
-        Image source = com.team.gardendefense.utils.ImageLoader.getImage(
+        Image source = ImageLoader.getImage(
                 "src/main/resources/assets/images/victorychoicebars.png");
-        if (!(source instanceof java.awt.image.BufferedImage)) return new Image[0];
+        if (!(source instanceof BufferedImage)) return new Image[0];
 
-        java.awt.image.BufferedImage sheet = (java.awt.image.BufferedImage) source;
+        BufferedImage sheet = (BufferedImage) source;
         int barX = (int) (sheet.getWidth() * 0.075);
         int barWidth = (int) (sheet.getWidth() * 0.850);
         int barHeight = (int) (sheet.getHeight() * 0.210);
@@ -1650,96 +1561,11 @@ public class GameManager {
     }
 
     private Image[] loadMainMenuBarImages() {
-        Image source = com.team.gardendefense.utils.ImageLoader.getImage(
-                "src/main/resources/assets/images/mainmenubar.png");
-        if (!(source instanceof java.awt.image.BufferedImage)) return new Image[0];
-
-        java.awt.image.BufferedImage sheet = (java.awt.image.BufferedImage) source;
-        int[][] bounds = {
-                {640, 65, 1080, 265},
-                {640, 344, 1080, 265},
-                {610, 615, 1110, 270},
-                {610, 900, 1090, 265},
-                {580, 1163, 1140, 278},
-                {566, 1455, 1128, 265}
-        };
-        Image[] bars = new Image[bounds.length];
-        for (int i = 0; i < bounds.length; i++) {
-            int x = bounds[i][0];
-            int y = bounds[i][1];
-            int width = Math.min(bounds[i][2], sheet.getWidth() - x);
-            int height = Math.min(bounds[i][3], sheet.getHeight() - y);
-            bars[i] = removeMenuBarBackground(sheet.getSubimage(x, y, width, height));
+        Image[] bars = new Image[6];
+        for (int i = 0; i < bars.length; i++) {
+            bars[i] = ImageLoader.getImage("src/main/resources/assets/images/mainmenubar_" + (i + 1) + ".png");
         }
         return bars;
-    }
-
-    private Image removeMenuBarBackground(java.awt.image.BufferedImage source) {
-        int width = source.getWidth();
-        int height = source.getHeight();
-        java.awt.image.BufferedImage cleaned = new java.awt.image.BufferedImage(
-                width, height, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-        Graphics2D graphics = cleaned.createGraphics();
-        graphics.drawImage(source, 0, 0, null);
-        graphics.dispose();
-
-        int[] queue = new int[width * height];
-        int queueEnd = 0;
-        for (int x = 0; x < width; x++) {
-            queueEnd = enqueueMenuBarBackground(cleaned, x, queue, queueEnd);
-            queueEnd = enqueueMenuBarBackground(cleaned, (height - 1) * width + x, queue, queueEnd);
-        }
-        for (int y = 1; y < height - 1; y++) {
-            queueEnd = enqueueMenuBarBackground(cleaned, y * width, queue, queueEnd);
-            queueEnd = enqueueMenuBarBackground(cleaned, y * width + width - 1, queue, queueEnd);
-        }
-        for (int i = 0; i < queueEnd; i++) {
-            int pixelIndex = queue[i];
-            int x = pixelIndex % width;
-            int y = pixelIndex / width;
-            if (x > 0) queueEnd = enqueueMenuBarBackground(cleaned, pixelIndex - 1, queue, queueEnd);
-            if (x + 1 < width) queueEnd = enqueueMenuBarBackground(cleaned, pixelIndex + 1, queue, queueEnd);
-            if (y > 0) queueEnd = enqueueMenuBarBackground(cleaned, pixelIndex - width, queue, queueEnd);
-            if (y + 1 < height) queueEnd = enqueueMenuBarBackground(cleaned, pixelIndex + width, queue, queueEnd);
-        }
-
-        int minX = width;
-        int minY = height;
-        int maxX = -1;
-        int maxY = -1;
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
-                if ((cleaned.getRGB(x, y) >>> 24) == 0) continue;
-                minX = Math.min(minX, x);
-                minY = Math.min(minY, y);
-                maxX = Math.max(maxX, x);
-                maxY = Math.max(maxY, y);
-            }
-        }
-        if (maxX < minX || maxY < minY) return cleaned;
-        return cleaned.getSubimage(minX, minY, maxX - minX + 1, maxY - minY + 1);
-    }
-
-    private int enqueueMenuBarBackground(
-            java.awt.image.BufferedImage image, int pixelIndex, int[] queue, int queueEnd) {
-        int x = pixelIndex % image.getWidth();
-        int y = pixelIndex / image.getWidth();
-        int pixel = image.getRGB(x, y);
-        if ((pixel >>> 24) == 0) return queueEnd;
-
-        int red = (pixel >> 16) & 0xff;
-        int green = (pixel >> 8) & 0xff;
-        int blue = pixel & 0xff;
-        int min = Math.min(red, Math.min(green, blue));
-        int max = Math.max(red, Math.max(green, blue));
-        if (min < 170 || max - min > 24 || Math.abs(red - 210) > 40
-                || Math.abs(green - 210) > 40 || Math.abs(blue - 210) > 40) {
-            return queueEnd;
-        }
-
-        image.setRGB(x, y, 0);
-        queue[queueEnd] = pixelIndex;
-        return queueEnd + 1;
     }
 
     private void drawMainMenuChoice(
@@ -1856,13 +1682,12 @@ public class GameManager {
     }
     
     private boolean isPlanted(int col, int row) {
-        for(Plant p : plants) if (p.x / Constants.TILE_SIZE == col && p.y / Constants.TILE_SIZE == row) return true;
-        return false;
+        return getPlantAt(col, row) != null;
     }
 
     public Plant getPlantAt(int col, int row) {
         for(Plant p : plants) {
-            if (p.x / Constants.TILE_SIZE == col && p.y / Constants.TILE_SIZE == row) return p;
+            if (p.getCol() == col && p.getRow() == row) return p;
         }
         return null;
     }
@@ -1872,7 +1697,7 @@ public class GameManager {
      * Đảm bảo các chế độ chọn là độc quyền (mutually exclusive) và không bao giờ bị dùng cùng lúc đè lên nhau.
      */
     public void cancelAllTargetingModes() {
-        selectedPlant = 0;
+        selectedPlant = null;
         shovelSelected = false;
         mowerTargeting = false;
         // Bất kỳ công cụ/chế độ ngắm tương lai nào cũng sẽ được tự động dọn dẹp tại đây
@@ -1884,15 +1709,15 @@ public class GameManager {
 
         if (shovelCooldown > 0) {
             float secLeft = shovelCooldown / 60.0f;
-            wm.floatingTexts.add(new WalletManager.FloatingText(
-                String.format(java.util.Locale.US, "Xẻng đang hồi chiêu! (%.1fs)", secLeft), mouseX, mouseY, new Color(255, 140, 0)));
+            wm.showMessage(
+                String.format(Locale.US, "Xẻng đang hồi chiêu! (%.1fs)", secLeft), mouseX, mouseY, new Color(255, 140, 0));
             AudioManager.getInstance().playBuzzerSound();
             return;
         }
 
-        if (wm.getData().goldenShovelCount <= 0) {
-            wm.floatingTexts.add(new WalletManager.FloatingText(
-                "Hết lượt dùng Xẻng! Mua thêm trong Shop ($ " + ShopManager.PRICE_GOLDEN_SHOVEL + ")", mouseX, mouseY, new Color(255, 140, 0)));
+        if (wm.getItemCount(ShopItem.GOLDEN_SHOVEL) <= 0) {
+            wm.showMessage(
+                "Hết lượt dùng Xẻng! Mua thêm trong Shop ($ " + ShopItem.GOLDEN_SHOVEL.getPrice() + ")", mouseX, mouseY, new Color(255, 140, 0));
             AudioManager.getInstance().playBuySound();
             openShop(GameState.PLAYING);
             return;
@@ -1908,7 +1733,7 @@ public class GameManager {
 
     public void handleRightClick(int mX, int mY) {
         if (state == GameState.PLAYING) {
-            if (mowerTargeting || shovelSelected || selectedPlant > 0) {
+            if (mowerTargeting || shovelSelected || selectedPlant != null) {
                 cancelAllTargetingModes();
                 return;
             }
@@ -1918,14 +1743,13 @@ public class GameManager {
     public void digPlant(Plant p) {
         if (p == null) return;
         WalletManager wm = WalletManager.getInstance();
-        if (wm.getData().goldenShovelCount <= 0) {
+        if (wm.getItemCount(ShopItem.GOLDEN_SHOVEL) <= 0) {
             cancelAllTargetingModes();
             return;
         }
 
         // Tiêu hao 1 lượt dùng xẻng
-        wm.getData().goldenShovelCount--;
-        wm.save();
+        wm.useItem(ShopItem.GOLDEN_SHOVEL);
         shovelCooldown = CD_SHOVEL;
         shovelSelected = false;
 
@@ -1934,16 +1758,16 @@ public class GameManager {
 
         // Hủy ngay lập tức mục tiêu cắn của toàn bộ zombie đang gặm cây này
         for (Monster z : zombies) {
-            if (z.attackTarget == p) {
-                z.attackTarget = null;
+            if (z.getAttackTarget() == p) {
+                z.setAttackTarget(null);
             }
         }
 
         int refund = p.getRefundAmount(true);
         sun += refund;
-        int remaining = wm.getData().goldenShovelCount;
-        wm.floatingTexts.add(new WalletManager.FloatingText(
-            "+" + refund + " Sun (Còn " + remaining + " lượt)", p.x + 8, p.y - 12, new Color(255, 220, 50)));
+        int remaining = wm.getItemCount(ShopItem.GOLDEN_SHOVEL);
+        wm.showMessage(
+            "+" + refund + " Sun (Còn " + remaining + " lượt)", p.getX() + 8, p.getY() - 12, new Color(255, 220, 50));
         AudioManager.getInstance().playGoldenShovelSound();
 
         // Nếu đã hết lượt dùng thì tự động cất xẻng
@@ -2001,8 +1825,7 @@ public class GameManager {
             }
             else if (btnExitGO.contains(mX, mY)) {
                 AudioManager.getInstance().stopOutcomeMusic();
-                state = GameState.MENU;
-                if (panel != null) panel.resizeForLevel(Constants.COLS, Constants.ROWS);
+                goToMainMenu();
             }
             else collectCoinAt(mX, mY);
             return;
@@ -2017,8 +1840,7 @@ public class GameManager {
             }
             else if (btnExitGO.contains(mX, mY)) {
                 AudioManager.getInstance().stopOutcomeMusic();
-                state = GameState.MENU;
-                if (panel != null) panel.resizeForLevel(Constants.COLS, Constants.ROWS);
+                goToMainMenu();
             }
             else collectCoinAt(mX, mY);
             return;
@@ -2052,7 +1874,7 @@ public class GameManager {
                 activateLawnMowerItem();
                 return;
             }
-            if (petSnail != null && WalletManager.getInstance().getData().hasPetSnail && petSnail.getBounds().contains(mX, mY)) {
+            if (petSnail != null && petSnail.getBounds().contains(mX, mY)) {
                 cancelAllTargetingModes();
                 activateChocolate();
                 return;
@@ -2076,17 +1898,17 @@ public class GameManager {
             }
 
             for(PlantCard c : uiCards) {
-                if (c.rect.contains(mX, mY)) {
+                if (c.getRect().contains(mX, mY)) {
                     if (!needsCardScroll || (mX >= cardViewX && mX <= cardViewX + cardViewW)) {
-                        if (c.currentCooldown > 0) {
+                        if (c.isCoolingDown()) {
                             // Đang trong thời gian đếm ngược (cooldown), không cho chọn
                             AudioManager.getInstance().playBuySound();
                             return;
                         }
-                        boolean wasSelected = (selectedPlant == c.id);
+                        boolean wasSelected = (selectedPlant == c.getType());
                         cancelAllTargetingModes();
                         if (!wasSelected) {
-                            selectedPlant = c.id;
+                            selectedPlant = c.getType();
                         }
                         return;
                     }
@@ -2113,53 +1935,25 @@ public class GameManager {
                 return;
             }
 
-            if (selectedPlant > 0) {
+            if (selectedPlant != null) {
                 int col = mX / Constants.TILE_SIZE; int row = mY / Constants.TILE_SIZE;
                 int numCols = getCols();
                 int numRows = getRows();
                 if (col < 0 || col >= numCols || row < 0 || row >= numRows) return;
-                if (grid == null || row >= grid.map.length || col >= grid.map[row].length) return;
-                
-                boolean canPlant = false;
-                if (grid.map[row][col] == 1 || grid.map[row][col] == 2) canPlant = true;
-                
-                if (isPlanted(col, row)) { canPlant = false; }
+                if (grid == null) return;
+
+                boolean canPlant = grid.canPlantAt(row, col) && !isPlanted(col, row);
 
                 if (!canPlant) { cancelAllTargetingModes(); return; }
 
-                int cost = 0;
-                if (selectedPlant == 1) cost = Constants.COST_SUNFLOWER; 
-                else if (selectedPlant == 2 || selectedPlant == 8) cost = Constants.COST_PEASHOOTER;
-                else if (selectedPlant == 3 || selectedPlant == 9) cost = Constants.COST_SNIPER; 
-                else if (selectedPlant == 4) cost = Constants.COST_WALLNUT;
-                else if (selectedPlant == 5 || selectedPlant == 10) cost = Constants.COST_SNOWPEA;
-                else if (selectedPlant == 6) cost = 150;
-                else if (selectedPlant == 7) cost = Constants.COST_CHOMPER;
-                else if (selectedPlant == 11) cost = Constants.COST_MARIGOLD;
-
-                if (sun >= cost) {
-                    Plant p = null;
-                    if (selectedPlant == 1) p = new Sunflower(col, row);
-                    else if (selectedPlant == 2) { p = new Peashooter(col, row); p.direction = 1; }
-                    else if (selectedPlant == 8) { p = new Peashooter(col, row); p.direction = 3; }
-                    else if (selectedPlant == 3) { p = new SniperPlant(col, row); p.direction = 1; }
-                    else if (selectedPlant == 9) { p = new SniperPlant(col, row); p.direction = 3; }
-                    else if (selectedPlant == 4) p = new WallNut(col, row);
-                    else if (selectedPlant == 5) { p = new SnowPea(col, row); p.direction = 1; }
-                    else if (selectedPlant == 10) { p = new SnowPea(col, row); p.direction = 3; }
-                    else if (selectedPlant == 6) p = new com.team.gardendefense.model.entity.plant.CherryBomb(col, row, this);
-                    else if (selectedPlant == 7) p = new com.team.gardendefense.model.entity.plant.Chomper(col, row, this);
-                    else if (selectedPlant == 11) p = new Marigold(col, row);
-                    
-                    if (p != null) {
-                        plants.add(p);
-                        sun -= cost;
-                        // Kích hoạt thời gian hồi chiêu (countdown) cho thẻ bài vừa trồng
-                        for (PlantCard card : uiCards) {
-                            if (card.id == selectedPlant) {
-                                card.currentCooldown = card.maxCooldown;
-                                break;
-                            }
+                // PlantType đã biết giá và cách tạo cây, không cần if/else theo ID
+                if (spendSun(selectedPlant.getCost())) {
+                    plants.add(selectedPlant.create(col, row));
+                    // Bắt đầu hồi chiêu cho thẻ bài vừa trồng
+                    for (PlantCard card : uiCards) {
+                        if (card.getType() == selectedPlant) {
+                            card.startCooldown();
+                            break;
                         }
                     }
                     cancelAllTargetingModes(); 
@@ -2208,24 +2002,23 @@ public class GameManager {
 
         if (iceShroomCooldown > 0) {
             float secLeft = iceShroomCooldown / 60.0f;
-            String cdStr = (secLeft >= 10.0f) ? String.format(java.util.Locale.US, "%.0fs", secLeft)
-                    : String.format(java.util.Locale.US, "%.1fs", secLeft);
-            wm.floatingTexts.add(new WalletManager.FloatingText(
-                "Bùa Đóng Băng đang hồi chiêu! (" + cdStr + ")", mouseX, mouseY, new Color(255, 140, 0)));
+            String cdStr = (secLeft >= 10.0f) ? String.format(Locale.US, "%.0fs", secLeft)
+                    : String.format(Locale.US, "%.1fs", secLeft);
+            wm.showMessage(
+                "Bùa Đóng Băng đang hồi chiêu! (" + cdStr + ")", mouseX, mouseY, new Color(255, 140, 0));
             AudioManager.getInstance().playBuzzerSound();
             return;
         }
 
-        if (wm.getData().iceShroomBlastCount <= 0) {
-            wm.floatingTexts.add(new WalletManager.FloatingText("Hết Bùa Đóng Băng! Mở Cửa Hàng để mua thêm", mouseX, mouseY, new Color(255, 140, 0)));
+        if (wm.getItemCount(ShopItem.ICE_SHROOM) <= 0) {
+            wm.showMessage("Hết Bùa Đóng Băng! Mở Cửa Hàng để mua thêm", mouseX, mouseY, new Color(255, 140, 0));
             AudioManager.getInstance().playBuySound();
             openShop(GameState.PLAYING);
             return;
         }
 
         // Tiêu hao 1 bùa
-        wm.getData().iceShroomBlastCount--;
-        wm.save();
+        wm.useItem(ShopItem.ICE_SHROOM);
         iceShroomCooldown = CD_ICE_SHROOM;
 
         // Kích hoạt hiệu ứng đóng băng toàn sân trong 5 giây (300 ticks tại 60 FPS)
@@ -2238,7 +2031,7 @@ public class GameManager {
             z.applyFreeze(300, true);
         }
 
-        wm.floatingTexts.add(new WalletManager.FloatingText("BÙA ĐÓNG BĂNG! (5s)", getScreenWidth() / 2, getScreenHeight() / 2 - 40, Color.CYAN));
+        wm.showMessage("BÙA ĐÓNG BĂNG! (5s)", getScreenWidth() / 2, getScreenHeight() / 2 - 40, Color.CYAN);
     }
 
     public void activateChocolate() {
@@ -2247,49 +2040,45 @@ public class GameManager {
 
         if (chocolateCooldown > 0 || (petSnail != null && petSnail.isBoosted())) {
             int secLeft = (petSnail != null && petSnail.isBoosted()) ? petSnail.getRemainingSeconds() : ((chocolateCooldown + 59) / 60);
-            wm.floatingTexts.add(new WalletManager.FloatingText(
-                "Pet đang có buff tốc độ! (Còn " + secLeft + "s)", mouseX, mouseY, new Color(255, 140, 0)));
+            wm.showMessage(
+                "Pet đang có buff tốc độ! (Còn " + secLeft + "s)", mouseX, mouseY, new Color(255, 140, 0));
             AudioManager.getInstance().playBuzzerSound();
             return;
         }
 
         // 1. Kiểm tra đã mở khóa Pet Ốc Sên chưa
-        if (!wm.getData().hasPetSnail) {
-            wm.floatingTexts.add(new WalletManager.FloatingText(
-                "Chưa có Pet Ốc Sên! Mua Pet trong Cửa Hàng trước", mouseX, mouseY, new Color(255, 140, 0)));
+        if (!wm.hasPetSnail()) {
+            wm.showMessage(
+                "Chưa có Pet Ốc Sên! Mua Pet trong Cửa Hàng trước", mouseX, mouseY, new Color(255, 140, 0));
             AudioManager.getInstance().playBuySound();
             openShop(GameState.PLAYING);
             return;
         }
 
         // 2. Kiểm tra số lượng kẹo Chocolate
-        if (wm.getData().chocolateCount <= 0) {
-            wm.floatingTexts.add(new WalletManager.FloatingText(
-                "Hết Kẹo Chocolate! Mua thêm trong Cửa Hàng", mouseX, mouseY, new Color(255, 140, 0)));
+        if (wm.getItemCount(ShopItem.CHOCOLATE) <= 0) {
+            wm.showMessage(
+                "Hết Kẹo Chocolate! Mua thêm trong Cửa Hàng", mouseX, mouseY, new Color(255, 140, 0));
             AudioManager.getInstance().playBuySound();
             openShop(GameState.PLAYING);
             return;
         }
 
-        // 3. Đảm bảo PetSnail đã được khởi tạo
-        if (petSnail == null) {
-            petSnail = new PetSnail(50, getMapHeight() - 60);
-        }
+        createPetSnailIfNeeded();
 
         // 4. Trừ 1 kẹo và kích hoạt tăng tốc cho Pet
-        wm.getData().chocolateCount--;
-        wm.save();
+        wm.useItem(ShopItem.CHOCOLATE);
         petSnail.feedChocolate();
         chocolateCooldown = CD_CHOCOLATE;
 
         // 5. Âm thanh và thông báo nổi
         AudioManager.getInstance().playPowerUpSound();
-        int spawnX = (int) petSnail.x;
-        int spawnY = Math.max(30, (int) petSnail.y - 30);
-        wm.floatingTexts.add(new WalletManager.FloatingText(
+        int spawnX = (int) petSnail.getX();
+        int spawnY = Math.max(30, (int) petSnail.getY() - 30);
+        wm.showMessage(
             "PET TĂNG TỐC 250%! (3 PHÚT)", 
             spawnX, spawnY, 
-            new Color(255, 215, 0)));
+            new Color(255, 215, 0));
     }
 
     public void activateLawnMowerItem() {
@@ -2298,18 +2087,18 @@ public class GameManager {
 
         if (lawnMowerCooldown > 0) {
             float secLeft = lawnMowerCooldown / 60.0f;
-            String cdStr = (secLeft >= 10.0f) ? String.format(java.util.Locale.US, "%.0fs", secLeft)
-                    : String.format(java.util.Locale.US, "%.1fs", secLeft);
-            wm.floatingTexts.add(new WalletManager.FloatingText(
-                "Xe Cắt Cỏ đang hồi chiêu! (" + cdStr + ")", mouseX, mouseY, new Color(255, 140, 0)));
+            String cdStr = (secLeft >= 10.0f) ? String.format(Locale.US, "%.0fs", secLeft)
+                    : String.format(Locale.US, "%.1fs", secLeft);
+            wm.showMessage(
+                "Xe Cắt Cỏ đang hồi chiêu! (" + cdStr + ")", mouseX, mouseY, new Color(255, 140, 0));
             AudioManager.getInstance().playBuzzerSound();
             return;
         }
 
-        if (wm.getData().lawnMowerBackupCount <= 0) {
+        if (wm.getItemCount(ShopItem.LAWN_MOWER) <= 0) {
             cancelAllTargetingModes();
-            wm.floatingTexts.add(new WalletManager.FloatingText(
-                "Hết Xe Cắt Cỏ! Mở Cửa Hàng để mua thêm", mouseX, mouseY, new Color(255, 140, 0)));
+            wm.showMessage(
+                "Hết Xe Cắt Cỏ! Mở Cửa Hàng để mua thêm", mouseX, mouseY, new Color(255, 140, 0));
             AudioManager.getInstance().playBuySound();
             openShop(GameState.PLAYING);
             return;
@@ -2320,17 +2109,16 @@ public class GameManager {
         if (willActivate) {
             mowerTargeting = true;
             AudioManager.getInstance().playMowerRevSound();
-            wm.floatingTexts.add(new WalletManager.FloatingText(
-                "CHỌN 1 HÀNG ĐỂ PHÓNG XE! (Chuột phải để hủy)", getScreenWidth() / 2, 100, Color.CYAN));
+            wm.showMessage(
+                "CHỌN 1 HÀNG ĐỂ PHÓNG XE! (Chuột phải để hủy)", getScreenWidth() / 2, 100, Color.CYAN);
         }
     }
 
     public void launchLawnMower(int row) {
         WalletManager wm = WalletManager.getInstance();
-        if (wm.getData().lawnMowerBackupCount <= 0) return;
+        if (wm.getItemCount(ShopItem.LAWN_MOWER) <= 0) return;
 
-        wm.getData().lawnMowerBackupCount--;
-        wm.save();
+        wm.useItem(ShopItem.LAWN_MOWER);
         lawnMowerCooldown = CD_LAWN_MOWER;
         mowerTargeting = false;
 
@@ -2341,15 +2129,15 @@ public class GameManager {
 
         int notifyX = (int) (getCols() * Constants.TILE_SIZE * 0.6f);
         int notifyY = row * Constants.TILE_SIZE + 20;
-        wm.floatingTexts.add(new WalletManager.FloatingText(
-            "XE CẮT CỎ XUẤT KÍCH! HÀNG " + (row + 1), notifyX, notifyY, new Color(255, 215, 0)));
+        wm.showMessage(
+            "XE CẮT CỎ XUẤT KÍCH! HÀNG " + (row + 1), notifyX, notifyY, new Color(255, 215, 0));
     }
 
     private void drawIceShroomButton(Graphics2D g, Rectangle r, int mX, int mY) {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         boolean hover = r.contains(mX, mY);
-        int count = WalletManager.getInstance().getData().iceShroomBlastCount;
+        int count = WalletManager.getInstance().getItemCount(ShopItem.ICE_SHROOM);
 
         // Nền nút hình vuông bo góc với dải màu băng giá
         GradientPaint bg = new GradientPaint(
@@ -2450,8 +2238,8 @@ public class GameManager {
         boolean hover = r.contains(mX, mY);
 
         WalletManager wm = WalletManager.getInstance();
-        int count = wm.getData().chocolateCount;
-        boolean hasPet = wm.getData().hasPetSnail;
+        int count = wm.getItemCount(ShopItem.CHOCOLATE);
+        boolean hasPet = wm.hasPetSnail();
         boolean isPetBoosted = (petSnail != null && petSnail.isBoosted());
 
         // Nền nút hình vuông bo góc với dải màu sô-cô-la ấm áp
@@ -2582,7 +2370,7 @@ public class GameManager {
         boolean hover = r.contains(mX, mY);
 
         WalletManager wm = WalletManager.getInstance();
-        int count = wm.getData().goldenShovelCount;
+        int count = wm.getItemCount(ShopItem.GOLDEN_SHOVEL);
         boolean isGolden = count > 0;
         boolean active = shovelSelected;
 
@@ -2695,7 +2483,7 @@ public class GameManager {
                 tip = active ? "Xẻng Vàng [Phím 3]: Đang cầm! Click vào cây để đào (hoàn 50% Mặt trời, còn " + count + " lượt)"
                              : "Xẻng Vàng [Phím 3]: Đào thu hồi cây, nhận lại 50% Mặt trời (" + count + " lượt còn lại)";
             } else {
-                tip = "Xẻng Vàng [Phím 3]: Đã hết lượt dùng! Bấm phím 3 hoặc vào Shop để mua thêm ($ " + com.team.gardendefense.system.ShopManager.PRICE_GOLDEN_SHOVEL + " xu)";
+                tip = "Xẻng Vàng [Phím 3]: Đã hết lượt dùng! Bấm phím 3 hoặc vào Shop để mua thêm ($ " + ShopItem.GOLDEN_SHOVEL.getPrice() + " xu)";
             }
             g2.setFont(new Font("Arial", Font.BOLD, 12));
             int tipW = g2.getFontMetrics().stringWidth(tip) + 16;
@@ -2720,7 +2508,7 @@ public class GameManager {
         boolean active = mowerTargeting;
 
         WalletManager wm = WalletManager.getInstance();
-        int count = wm.getData().lawnMowerBackupCount;
+        int count = wm.getItemCount(ShopItem.LAWN_MOWER);
 
         // Bóng đổ
         g2.setColor(new Color(0, 0, 0, 110));
@@ -2856,7 +2644,7 @@ public class GameManager {
         int shadeH = (int) Math.ceil(r.height * cdRatio);
 
         Graphics2D gOverlay = (Graphics2D) g.create();
-        gOverlay.clip(new java.awt.geom.RoundRectangle2D.Float(r.x, r.y, r.width, r.height, 14, 14));
+        gOverlay.clip(new RoundRectangle2D.Float(r.x, r.y, r.width, r.height, 14, 14));
         gOverlay.setColor(new Color(0, 0, 0, 185));
         gOverlay.fillRect(r.x, r.y, r.width, shadeH);
 
@@ -2870,8 +2658,8 @@ public class GameManager {
             cdStr = String.format("%d:%02d", totalSec / 60, totalSec % 60);
         } else {
             float secLeft = cdFrames / 60.0f;
-            cdStr = (secLeft >= 10.0f) ? String.format(java.util.Locale.US, "%.0fs", secLeft)
-                    : String.format(java.util.Locale.US, "%.1fs", secLeft);
+            cdStr = (secLeft >= 10.0f) ? String.format(Locale.US, "%.0fs", secLeft)
+                    : String.format(Locale.US, "%.1fs", secLeft);
         }
 
         Font cdFont = new Font("Arial", Font.BOLD, isTimeFormat ? 11 : 12);

@@ -1,23 +1,30 @@
 package com.team.gardendefense.editor;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.team.gardendefense.model.level.LevelData;
 import com.team.gardendefense.model.level.LevelDataValidator;
 import com.team.gardendefense.model.level.SpawnerData;
 import com.team.gardendefense.model.level.WaveData;
 import com.team.gardendefense.model.level.Waypoint;
 import com.team.gardendefense.utils.Constants;
+import com.team.gardendefense.utils.ResourceLoader;
 
-import javax.swing.*;
-import javax.swing.border.TitledBorder;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
+
 import java.awt.*;
 import java.awt.event.*;
 import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+
+import javax.swing.*;
+import javax.swing.border.TitledBorder;
 
 public class LevelEditor extends JFrame {
 
@@ -642,7 +649,9 @@ public class LevelEditor extends JFrame {
         for (String p : parts) {
             try {
                 list.add(Integer.parseInt(p.trim()));
-            } catch (Exception ignored) {}
+            } catch (NumberFormatException e) {
+                // Bỏ qua chữ gõ nhầm, chỉ giữ lại các số ID quái
+            }
         }
         sd.zombies = new int[list.size()];
         for (int i = 0; i < list.size(); i++) sd.zombies[i] = list.get(i);
@@ -848,29 +857,20 @@ public class LevelEditor extends JFrame {
         int res = chooser.showSaveDialog(this);
         if (res == JFileChooser.APPROVE_OPTION) {
             File file = chooser.getSelectedFile();
-            try (FileWriter writer = new FileWriter(file)) {
+            try (Writer writer = Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8)) {
                 Gson gson = new GsonBuilder().setPrettyPrinting().create();
                 gson.toJson(data, writer);
                 JOptionPane.showMessageDialog(this, "Đã lưu màn chơi thành công vào:\n" + file.getAbsolutePath(), "Thành công", JOptionPane.INFORMATION_MESSAGE);
                 lblStatus.setText(" Đã lưu level thành công vào file: " + file.getName());
-            } catch (Exception ex) {
-                ex.printStackTrace();
+            } catch (IOException ex) {
                 JOptionPane.showMessageDialog(this, "Lỗi khi ghi file: " + ex.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
             }
         }
     }
 
     private static File getDefaultDataDir() {
-        String[] candidates = {
-            "src/main/resources/data",
-            "BaoVeKhuVuon/src/main/resources/data",
-            "target/classes/data"
-        };
-        for (String c : candidates) {
-            File f = new File(c);
-            if (f.exists() && f.isDirectory()) return f;
-        }
-        return new File("src/main/resources/data");
+        File folder = ResourceLoader.findFolder("data");
+        return folder != null ? folder : new File("src/main/resources/data");
     }
 
     private void loadLevelFromFile() {
@@ -878,7 +878,7 @@ public class LevelEditor extends JFrame {
         int res = chooser.showOpenDialog(this);
         if (res == JFileChooser.APPROVE_OPTION) {
             File file = chooser.getSelectedFile();
-            try (FileReader reader = new FileReader(file)) {
+            try (Reader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
                 Gson gson = new Gson();
                 LevelData data = gson.fromJson(reader, LevelData.class);
                 String validationError = LevelDataValidator.validate(data);
@@ -924,8 +924,7 @@ public class LevelEditor extends JFrame {
                 mapCanvas.repaint();
                 JOptionPane.showMessageDialog(this, "Tải Level thành công từ: " + file.getName(), "Thành công", JOptionPane.INFORMATION_MESSAGE);
                 lblStatus.setText(" Đã tải màn chơi: " + file.getName());
-            } catch (Exception ex) {
-                ex.printStackTrace();
+            } catch (IOException | JsonParseException ex) {
                 JOptionPane.showMessageDialog(this, "Lỗi khi đọc file: " + ex.getMessage(), "Lỗi", JOptionPane.ERROR_MESSAGE);
             }
         }
@@ -935,7 +934,9 @@ public class LevelEditor extends JFrame {
         SwingUtilities.invokeLater(() -> {
             try {
                 UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-            } catch (Exception ignored) {}
+            } catch (Exception e) {
+                // Không đổi được giao diện hệ thống thì dùng giao diện mặc định của Java
+            }
             new LevelEditor().setVisible(true);
         });
     }

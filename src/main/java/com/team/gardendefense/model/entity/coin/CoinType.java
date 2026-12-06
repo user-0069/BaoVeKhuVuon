@@ -1,36 +1,29 @@
 package com.team.gardendefense.model.entity.coin;
 
-/**
- * Định nghĩa các loại tiền tệ trong game:
- * - SILVER: Xu bạc ($10, tỉ lệ rơi 20%)
- * - GOLD: Xu vàng ($50, tỉ lệ rơi 5%)
- * - DIAMOND: Kim cương ($1000, tỉ lệ rơi 1%)
- */
+import com.team.gardendefense.utils.Constants;
+
+import java.awt.Color;
+
+/** Các loại xu rơi trên sân: giá trị, kích thước và ảnh của từng loại. */
 public enum CoinType {
-    SILVER(10, "Xu Bạc", "src/main/resources/assets/reanim/coin_silver_dollar.png"),
-    GOLD(50, "Xu Vàng", "src/main/resources/assets/reanim/coin_gold_dollar.png"),
-    DIAMOND(1000, "Kim Cương", "src/main/resources/assets/reanim/Diamond.png");
+    SILVER(Constants.COIN_VAL_SILVER, 36, new Color(192, 192, 192), "coin_silver_dollar.png"),
+    GOLD(Constants.COIN_VAL_GOLD, 40, new Color(255, 215, 0), "coin_gold_dollar.png"),
+    DIAMOND(Constants.COIN_VAL_DIAMOND, 44, new Color(100, 220, 255), "Diamond.png");
 
     private final int value;
-    private final String displayName;
+    private final int size;
+    private final Color fallbackColor;
     private final String imagePath;
 
-    CoinType(int value, String displayName, String imagePath) {
+    CoinType(int value, int size, Color fallbackColor, String imageName) {
         this.value = value;
-        this.displayName = displayName;
-        this.imagePath = imagePath;
+        this.size = size;
+        this.fallbackColor = fallbackColor;
+        this.imagePath = "src/main/resources/assets/reanim/" + imageName;
     }
 
-    public int getValue() {
-        return value;
-    }
-
-    public String getDisplayName() {
-        return displayName;
-    }
-
-    public String getImagePath() {
-        return imagePath;
-    }
+    public int getValue() { return value; }
+    public int getSize() { return size; }
+    public Color getFallbackColor() { return fallbackColor; }
+    public String getImagePath() { return imagePath; }
 }
-

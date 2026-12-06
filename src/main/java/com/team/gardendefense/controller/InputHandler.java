@@ -1,13 +1,14 @@
 package com.team.gardendefense.controller;
+
+import com.team.gardendefense.view.renderer.GamePanel;
+
+import java.awt.Point;
+import java.awt.event.KeyEvent;
+import java.awt.event.KeyListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
 import java.awt.event.MouseWheelListener;
-import java.awt.event.KeyEvent;
-import java.awt.event.KeyListener;
-import java.awt.Point;
-import com.team.gardendefense.utils.Constants;
-import com.team.gardendefense.view.renderer.GamePanel;
 
 public class InputHandler extends MouseAdapter implements KeyListener, MouseWheelListener {
     private GameManager gm;
@@ -20,21 +21,18 @@ public class InputHandler extends MouseAdapter implements KeyListener, MouseWhee
 
     private void updateMousePosition(MouseEvent e) {
         Point gamePoint = gamePanel.screenToGameCoordinates(e.getX(), e.getY());
-        gm.mouseX = gamePoint.x;
-        gm.mouseY = gamePoint.y;
-        gm.hoverCol = gamePoint.x >= 0 ? gamePoint.x / Constants.TILE_SIZE : -1;
-        gm.hoverRow = gamePoint.y >= 0 ? gamePoint.y / Constants.TILE_SIZE : -1;
+        gm.setMousePosition(gamePoint.x, gamePoint.y);
     }
 
     @Override
     public void mousePressed(MouseEvent e) {
         updateMousePosition(e);
         if (e.getButton() == MouseEvent.BUTTON3) {
-            gm.handleRightClick(gm.mouseX, gm.mouseY);
+            gm.handleRightClick(gm.getMouseX(), gm.getMouseY());
             return;
         }
-        gm.handleMousePressed(gm.mouseX, gm.mouseY);
-        gm.handleClick(gm.mouseX, gm.mouseY);
+        gm.handleMousePressed(gm.getMouseX(), gm.getMouseY());
+        gm.handleClick(gm.getMouseX(), gm.getMouseY());
     }
 
     @Override
@@ -45,13 +43,13 @@ public class InputHandler extends MouseAdapter implements KeyListener, MouseWhee
     @Override
     public void mouseDragged(MouseEvent e) {
         updateMousePosition(e);
-        gm.handleMouseDragged(gm.mouseX, gm.mouseY);
+        gm.handleMouseDragged(gm.getMouseX(), gm.getMouseY());
     }
 
     @Override
     public void mouseReleased(MouseEvent e) {
         updateMousePosition(e);
-        gm.handleMouseReleased(gm.mouseX, gm.mouseY);
+        gm.handleMouseReleased(gm.getMouseX(), gm.getMouseY());
     }
 
     @Override

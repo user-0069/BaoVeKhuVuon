@@ -19,12 +19,12 @@ import java.util.List;
  * - Tồn tại chính xác trong 2 giây (120 frames ở 60 FPS), có hiệu ứng chuyển động dòng chảy và fade-out êm ái.
  */
 public class ZombieSpawnAlert {
-    public float spawnX;
-    public float spawnY;
-    public Waypoint[] waypoints;
-    public float dirX;
-    public float dirY;
-    public int timer;
+    private float spawnX;
+    private float spawnY;
+    private Waypoint[] waypoints;
+    private float dirX;
+    private float dirY;
+    private int timer;
     public static final int MAX_TIMER = 120; // 2 giây (60 FPS * 2)
 
     public ZombieSpawnAlert(float spawnX, float spawnY, Waypoint[] waypoints) {

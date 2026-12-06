@@ -4,10 +4,13 @@ import com.team.gardendefense.controller.GameManager;
 import com.team.gardendefense.model.entity.coin.Coin;
 import com.team.gardendefense.utils.ImageLoader;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.Rectangle;
+import java.awt.RenderingHints;
 
 /**
  * Linh vật hỗ trợ: Ốc sên Stinky (Pet)
@@ -15,7 +18,7 @@ import java.awt.Rectangle;
  * - Có thể ăn Chocolate để tăng 250% tốc độ di chuyển trong 3 phút.
  */
 public class PetSnail implements IAutoCollector {
-    public float x, y;
+    private float x, y;
     private float baseSpeed = 1.6f;
     private float currentSpeed;
     private boolean facingRight = true;
@@ -52,8 +55,8 @@ public class PetSnail implements IAutoCollector {
         scanAndCollect(gm);
 
         if (targetCoin != null) {
-            float tx = targetCoin.x;
-            float ty = targetCoin.y;
+            float tx = targetCoin.getX();
+            float ty = targetCoin.getY();
 
             float dx = tx - x;
             float dy = ty - y;
@@ -83,7 +86,7 @@ public class PetSnail implements IAutoCollector {
     @Override
     public void scanAndCollect(GameManager gm) {
         // Nếu target cũ đã chết hoặc đang bay về ví thì bỏ chọn
-        if (targetCoin != null && (targetCoin.isDead() || targetCoin.state == Coin.State.COLLECTING)) {
+        if (targetCoin != null && (targetCoin.isDead() || targetCoin.isBeingCollected())) {
             targetCoin = null;
         }
 
@@ -93,9 +96,9 @@ public class PetSnail implements IAutoCollector {
         float minDistance = Float.MAX_VALUE;
         Coin nearest = null;
 
-        for (Coin c : gm.coins) {
-            if (c.isDead() || c.state == Coin.State.COLLECTING) continue;
-            float dist = (float) Math.hypot(c.x - x, c.y - y);
+        for (Coin c : gm.getCoins()) {
+            if (c.isDead() || c.isBeingCollected()) continue;
+            float dist = (float) Math.hypot(c.getX() - x, c.getY() - y);
             if (dist < minDistance) {
                 minDistance = dist;
                 nearest = c;
@@ -113,6 +116,9 @@ public class PetSnail implements IAutoCollector {
             this.boostTimer = 60 * 180; // 3 phút (10800 ticks)
         }
     }
+
+    public float getX() { return x; }
+    public float getY() { return y; }
 
     public int getBoostTimer() {
         return boostTimer;
@@ -146,7 +152,7 @@ public class PetSnail implements IAutoCollector {
 
     public void draw(Graphics2D g, int mouseX, int mouseY) {
         Graphics2D g2 = (Graphics2D) g.create();
-        g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
         int drawX = (int) x;
         int drawY = (int) y;
@@ -162,7 +168,7 @@ public class PetSnail implements IAutoCollector {
             g2.fillOval(drawX - glowPad, drawY - glowPad, width + glowPad * 2, height + glowPad * 2);
 
             g2.setColor(new Color(255, 230, 80, (int) (130 + 35 * pulse)));
-            g2.setStroke(new java.awt.BasicStroke(1.8f));
+            g2.setStroke(new BasicStroke(1.8f));
             g2.drawOval(drawX - glowPad, drawY - glowPad, width + glowPad * 2, height + glowPad * 2);
 
             // Tia chớp tốc độ đồ họa phía sau (Polygon tia sét sắc nét)
@@ -178,7 +184,7 @@ public class PetSnail implements IAutoCollector {
             int secs = totalSec % 60;
             String timerStr = String.format("SPEED %d:%02d", mins, secs);
 
-            g2.setFont(new java.awt.Font("Arial", java.awt.Font.BOLD, 10));
+            g2.setFont(new Font("Arial", Font.BOLD, 10));
             int tw = g2.getFontMetrics().stringWidth(timerStr);
             int tx = drawX + (width - tw) / 2;
             int ty = drawY - 8;
@@ -213,11 +219,11 @@ public class PetSnail implements IAutoCollector {
         // Khung viền và bong bóng gợi ý khi rê chuột vào Pet
         if (hover) {
             g2.setColor(new Color(255, 235, 120, 200));
-            g2.setStroke(new java.awt.BasicStroke(1.5f));
+            g2.setStroke(new BasicStroke(1.5f));
             g2.drawRoundRect(drawX - 2, drawY - 2, width + 4, height + 4, 8, 8);
 
             String tip = "Cho ăn Kẹo [Phím 2]";
-            g2.setFont(new java.awt.Font("Arial", java.awt.Font.BOLD, 11));
+            g2.setFont(new Font("Arial", Font.BOLD, 11));
             int tw = g2.getFontMetrics().stringWidth(tip);
             int bx = drawX + (width - tw) / 2;
             int by = isBoosted() ? drawY - 28 : drawY - 10;

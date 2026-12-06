@@ -24,7 +24,7 @@ Mã nguồn được tổ chức theo các phần `controller`, `model`, `view`,
 - Zombie đi theo waypoints và tấn công cây cản đường. Zombie đến cuối tuyến sẽ kết thúc màn; tiêu diệt hết zombie của tất cả wave sẽ thắng màn.
 - Khi thắng, người chơi có thể chơi màn kế tiếp hoặc quay lại danh sách màn.
 
-Các ô bản đồ dùng những giá trị: `0` là cỏ, `1` là đường đi, `2` là ô trồng cây. Có thể tham khảo `LEVEL_DESIGN_GUIDE.md` khi tạo hoặc chỉnh sửa dữ liệu màn.
+Các ô bản đồ dùng những giá trị: `0` là cỏ, `1` là đường đi, `2` là ô trồng cây. Có thể tham khảo `docs/LEVEL_DESIGN_GUIDE.md` khi tạo hoặc chỉnh sửa dữ liệu màn.
 
 ## Cây trồng và zombie
 
@@ -101,6 +101,7 @@ Người chơi mới có sẵn 2 lượt Xẻng Vàng.
 BaoVeKhuVuon/
 ├── pom.xml
 ├── readme.md
+├── docs/                      # LEVEL_DESIGN_GUIDE.md
 └── src/main/
     ├── java/com/team/gardendefense/
     │   ├── controller/       # Trạng thái game, input và wave
@@ -111,8 +112,8 @@ BaoVeKhuVuon/
     │   ├── utils/            # Constants và image loading
     │   └── view/              # Renderer và giao diện
     └── resources/
-        ├── assets/            # images, reanim, sounds
-        └── data/              # LEVEL_DESIGN_GUIDE.md và level_*.json
+        ├── assets/            # images, particles, reanim, sounds
+        └── data/              # level_*.json
 ```
 
 ## Biên dịch và chạy

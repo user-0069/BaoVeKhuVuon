@@ -12,7 +12,6 @@ public class Constants {
     public static final int PASSIVE_SUN_RATE = 600; 
     public static final int PASSIVE_SUN_AMOUNT = 25;
     public static final int ZOMBIE_KILL_REWARD = 10;
-    public static final int ZOMBIE_ESCAPE_PENALTY = 50;
     public static final int FREEZE_DURATION = 180; 
     public static final float FREEZE_SPEED_MULTI = 0.4f; 
 
@@ -62,31 +61,27 @@ public class Constants {
     // --- CHERRYBOMB STATS ---
     public static final int COST_CHERRYBOMB = 150;
     public static final int HP_CHERRYBOMB = 1;
-    // CherryBomb không có HP thực — override takeDamage() để bất tử trong lúc chờ nổ
-    public static final int DELAY_CHERRYBOMB = 30;  // 0.5s chờ trước khi nổ (frames)
-    public static final int BOOM_DISPLAY_TIME = 30; // 0.5s hiện hiệu ứng nổ (frames)
+    public static final int DELAY_CHERRYBOMB = 45;  // 0.75 giây chờ trước khi nổ
+    public static final int BOOM_DISPLAY_TIME = 24; // 0.4 giây hiện hiệu ứng nổ
     public static final int DMG_CHERRYBOMB = 1800;  // Sát thương 1 phát giết mọi zombie
     public static final float RANGE_CHERRYBOMB = 1.5f; // Bán kính 1.5 ô (3x3)
 
     // --- CHOMPER STATS ---
     public static final int COST_CHOMPER = 100;
     public static final int HP_CHOMPER = 5;
-    public static final int COOLDOWN_CHOMPER = 600;  // 10 giây nhai (frames)
+    public static final int CHEW_TIME_CHOMPER = 400; // khoảng 6,7 giây nhai
     public static final int DMG_CHOMPER = 1800;      // Nuốt chửng 1 phát
     public static final float RANGE_CHOMPER = 1.5f;  // Bán kính 1.5 ô (3x3)
 
     // --- MARIGOLD STATS ---
     public static final int COST_MARIGOLD = 50;
     public static final int HP_MARIGOLD = 5;
-    public static final int RATE_MARIGOLD = 1440; // 24 giây
+    public static final int RATE_MARIGOLD = 1440; // 24 giây nhả 1 đồng xu
 
     // --- COIN SYSTEM STATS ---
     public static final int COIN_VAL_SILVER = 10;
     public static final int COIN_VAL_GOLD = 50;
     public static final int COIN_VAL_DIAMOND = 1000;
-    public static final float DROP_RATE_SILVER = 0.20f;
-    public static final float DROP_RATE_GOLD = 0.05f;
-    public static final float DROP_RATE_DIAMOND = 0.01f;
     public static final int COIN_LIFETIME = 360; // 6 giây
     public static final int COIN_FADE_START = 240; // 2 giây cuối nhấp nháy
 

@@ -5,38 +5,35 @@ import com.team.gardendefense.model.entity.coin.CoinType;
 import com.team.gardendefense.utils.Constants;
 import com.team.gardendefense.utils.ImageLoader;
 
-import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.util.Random;
 
-/**
- * Cây Marigold (Hoa Cúc):
- * Tự động tích lũy và nhả xu ngẫu nhiên sau mỗi 24 giây (1440 frames).
- * Tỉ lệ nhả: 85% Xu Bạc ($10), 15% Xu Vàng ($50).
- */
+/** Hoa cúc vàng: cứ 24 giây nhả 1 đồng xu (85% xu bạc, 15% xu vàng). */
 public class Marigold extends Plant {
     private static final Random random = new Random();
-    public static final int COIN_PRODUCE_INTERVAL = 60 * 24; // 24 giây = 1440 frames
 
     private int timer = 0;
     private Image petalsImg;
     private Image headImg;
 
     public Marigold(int col, int row) {
-        super(col, row);
-        this.health = 5;
-        this.maxHealth = 5;
+        super(col, row, Constants.HP_MARIGOLD, null);
         this.petalsImg = ImageLoader.getImage("src/main/resources/assets/reanim/Marigold_petals.png");
         this.headImg = ImageLoader.getImage("src/main/resources/assets/reanim/Marigold_head.png");
         setAnimation("Marigold.reanim");
     }
 
     @Override
+    public int getCost() {
+        return Constants.COST_MARIGOLD;
+    }
+
+    @Override
     public void update(GameManager gm) {
         timer++;
-        if (timer >= COIN_PRODUCE_INTERVAL) {
+        if (timer >= Constants.RATE_MARIGOLD) {
             timer = 0;
             produceCoin(gm);
         }
@@ -54,9 +51,9 @@ public class Marigold extends Plant {
         int cy = y + 4;
         int size = Constants.TILE_SIZE - 8;
 
-        // Vẽ hiệu ứng sắp ra xu (ánh hào quang thở nhẹ nhàng, mượt mà trước khi nhả xu)
-        if (timer > COIN_PRODUCE_INTERVAL - 90) {
-            float progress = (timer - (COIN_PRODUCE_INTERVAL - 90)) / 90.0f;
+        // Phát sáng nhẹ trong 1,5 giây trước khi nhả xu
+        if (timer > Constants.RATE_MARIGOLD - 90) {
+            float progress = (timer - (Constants.RATE_MARIGOLD - 90)) / 90.0f;
             float pulse = (float) Math.sin(progress * Math.PI);
             int glowSize = (int)(Constants.TILE_SIZE * (0.8f + 0.2f * pulse));
             g.setColor(new Color(255, 220, 80, (int)(pulse * 90)));

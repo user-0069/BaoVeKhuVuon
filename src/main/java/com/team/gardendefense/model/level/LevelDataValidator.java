@@ -1,5 +1,8 @@
 package com.team.gardendefense.model.level;
 
+import com.team.gardendefense.model.entity.monster.ZombieType;
+import com.team.gardendefense.model.entity.plant.PlantType;
+
 public final class LevelDataValidator {
     private LevelDataValidator() {}
 
@@ -26,7 +29,7 @@ public final class LevelDataValidator {
             return "Màn chơi phải cho phép ít nhất một loại cây.";
         }
         for (int plantId : data.allowedPlants) {
-            if (plantId < 1 || plantId > 11) return "Danh sách cây chứa ID không hợp lệ: " + plantId;
+            if (PlantType.fromId(plantId) == null) return "Danh sách cây chứa ID không hợp lệ: " + plantId;
         }
 
         if (data.waves == null || data.waves.length == 0) {
@@ -49,7 +52,7 @@ public final class LevelDataValidator {
                     return prefix + "phải có ít nhất một quái.";
                 }
                 for (int zombieId : spawner.zombies) {
-                    if (zombieId != 1 && zombieId != 2) return prefix + "có ID quái không được hỗ trợ: " + zombieId;
+                    if (ZombieType.fromId(zombieId) == null) return prefix + "có ID quái không được hỗ trợ: " + zombieId;
                 }
                 if (spawner.waypoints == null || spawner.waypoints.length < 2) {
                     return prefix + "đường đi cần ít nhất hai điểm.";

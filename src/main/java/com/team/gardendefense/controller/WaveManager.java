@@ -1,9 +1,11 @@
 package com.team.gardendefense.controller;
-import com.team.gardendefense.model.level.WaveData;
+
+import com.team.gardendefense.model.entity.monster.Monster;
+import com.team.gardendefense.model.entity.monster.ZombieType;
 import com.team.gardendefense.model.level.SpawnerData;
+import com.team.gardendefense.model.level.WaveData;
 import com.team.gardendefense.model.level.Waypoint;
-import com.team.gardendefense.model.entity.monster.*;
-import com.team.gardendefense.utils.Constants;
+
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -71,15 +73,10 @@ public class WaveManager {
                 
                 if (as.timer <= 0) {
                     // Đẻ 1 con quái
-                    int zId = as.data.zombies[as.zIndex];
-                    Monster monster = null;
-                    if (zId == 1) monster = new Zombie(as.data.waypoints);
-                    else if (zId == 2) monster = new ShooterZombie(as.data.waypoints);
-                    
-                    if (monster != null) {
-                        gm.zombies.add(monster);
-                        gm.triggerZombieSpawnAlert(monster.x, monster.y, as.data.waypoints);
-                    }
+                    ZombieType type = ZombieType.fromId(as.data.zombies[as.zIndex]);
+                    Monster monster = type.create(as.data.waypoints);
+                    gm.addZombie(monster);
+                    gm.triggerZombieSpawnAlert(monster.getX(), monster.getY(), as.data.waypoints);
                     
                     as.zIndex++; // Tiến sang con quái tiếp theo của Spawner này
                     
@@ -103,7 +100,7 @@ public class WaveManager {
             return false;
         }
         for (int zombieId : spawner.zombies) {
-            if (zombieId != 1 && zombieId != 2) return false;
+            if (ZombieType.fromId(zombieId) == null) return false;
         }
         for (Waypoint waypoint : spawner.waypoints) {
             if (waypoint == null) return false;
